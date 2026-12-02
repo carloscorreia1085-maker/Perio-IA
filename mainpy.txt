@@ -1,0 +1,53 @@
+from fastapi import FastAPI, File, UploadFile
+from fastapi.responses import StreamingResponse
+from detectron2.config import get_cfg
+from detectron2.engine import DefaultPredictor
+import numpy as np, cv2, io
+
+app = FastAPI()
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # O limita a ["http://localhost:8001"] si quieres ser estricto
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# Configurar el modelo
+cfg = get_cfg()
+cfg.merge_from_file("/content/drive/MyDrive/Deteccion_Perdida_Osea/output/config.yaml")
+cfg.MODEL.WEIGHTS = "/content/drive/MyDrive/Deteccion_Perdida_Osea/output/model_final.pth"
+predictor = DefaultPredictor(cfg)
+
+@app.post("/predict")
+async def predict(file: UploadFile = File(...)):
+    # Leer imagen
+    img_array = np.frombuffer(await file.read(), np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+    # Hacer predicciones
+    outputs = predictor(img)
+    instances = outputs["instances"].to("cpu")
+    boxes = instances.pred_boxes.tensor.numpy()
+    scores = instances.scores.numpy()
+
+    # Paleta de colores rotatoria
+    color_palette = [
+        (255, 0, 0), (0, 255, 0), (0, 0, 255),
+        (255, 255, 0), (255, 0, 255), (0, 255, 255)
+    ]
+
+    # Dibujar cajas
+    for i, (box, score) in enumerate(zip(boxes, scores)):
+        x1, y1, x2, y2 = map(int, box)
+        color = color_palette[i % len(color_palette)]
+        cv2.rectangle(img, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(img, f"{score:.2f}", (x1, y1 - 5),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+
+    # Codificar como JPEG y devolver
+    _, img_encoded = cv2.imencode(".jpg", img)
+    return StreamingResponse(io.BytesIO(img_encoded.tobytes()), media_type="image/jpeg")

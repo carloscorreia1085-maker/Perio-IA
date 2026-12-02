@@ -1,0 +1,2986 @@
+<?php include "conexion.php";?>
+<?php if (isset($_GET['message']) && isset($_GET['type'])): ?>
+    <div class="alert alert-<?php echo htmlspecialchars($_GET['type']); ?>" style="background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; padding: 10px; border-radius: 5px; margin: 10px 0;">
+        <i class="fas fa-check-circle"></i> <?php echo htmlspecialchars($_GET['message']); ?>
+    </div>
+    <script>
+        // Ocultar el mensaje automáticamente después de 5 segundos
+        setTimeout(() => {
+            const alert = document.querySelector('.alert');
+            if (alert) {
+                alert.style.opacity = '0';
+                setTimeout(() => alert.remove(), 500); // Eliminar después de la transición
+            }
+        }, 5000);
+    </script>
+<?php endif; ?>
+<?php
+// Verificar si hay parámetros en la URL
+if (isset($_GET['message']) || isset($_GET['type'])) {
+    // Redirigir al index.php limpio
+    header("Location: index.php");
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PerioScan Pro | Sistema de Diagnóstico Periodontal</title>
+    <link href="css/style3.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+
+</head>
+<body>
+
+    <div class="flash-messages" id="flashMessagesContainer">
+        </div>
+
+
+    <div class="app-container">
+        <aside class="app-sidebar">
+            <div class="sidebar-header">
+<div class="app-logo">
+    <i class="fas fa-tooth"></i>
+    <h1>Perio<span>Scan</span></h1>
+</div>
+                <p class="app-subtitle">Sistema Inteligente de Diagnóstico Periodontal</p>
+            </div>
+
+<nav class="app-menu">
+    <div class="menu-group">
+        <h3 class="group-title">DIAGNÓSTICO</h3>
+        <button class="menu-btn active" data-panel="dashboard">
+            <i class="fas fa-home"></i>
+            <span>Inicio</span>
+        </button>
+        <button class="menu-btn" data-panel="new-patient">
+            <i class="fas fa-user-plus"></i>
+            <span>Nuevo Paciente</span>
+        </button>
+    <!-- ...existing code... -->
+<button class="menu-btn" data-panel="patient-info">
+    <i class="fas fa-id-badge"></i>
+    <span>Información de Pacientes</span>
+</button>
+<!-- ...existing code... -->
+<button class="menu-btn" data-panel="diagnosis">
+    <i class="fas fa-save"></i>
+    <span>Guardar Radiografía</span>
+</button>
+        <button class="menu-btn" data-panel="search-radiography">
+            <i class="fas fa-search"></i>
+            <span>Buscar Radiografía</span>
+        </button>
+<button class="menu-btn" data-panel="diagnostico_periodontal">
+    <i class="fas fa-stethoscope"></i>
+    <span>Realizar Diagnóstico</span>
+</button>
+<button class="menu-btn" data-panel="obtener_diagnostico">
+    <i class="fas fa-file-medical-alt"></i> <!-- Documento con diagnóstico -->
+    <span>Visualizar Diagnóstico</span>
+</button>
+    </div>
+
+</nav>
+
+
+                <div class="menu-group">
+                    <h3 class="group-title">GESTIÓN</h3>
+                    <button class="menu-btn" data-panel="history">
+                        <i class="fas fa-history"></i>
+                        <span>Historial Clínico</span>
+                        <span class="badge">24</span> 
+                    </button>
+                    <button class="menu-btn" data-panel="statistics">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Estadísticas</span>
+                    </button>
+                    <button class="menu-btn" data-panel="calendar">
+                        <i class="fas fa-calendar-check"></i>
+                        <span>Calendario</span>
+                    </button>
+                </div>
+
+                <div class="menu-group">
+                    <h3 class="group-title">CONFIGURACIÓN</h3>
+                    <button class="menu-btn" data-panel="settings">
+                        <i class="fas fa-cog"></i>
+                        <span>Ajustes</span>
+                    </button>
+                    <button class="menu-btn" data-panel="users">
+                        <i class="fas fa-users-cog"></i>
+                        <span>Usuarios</span>
+                    </button>
+                    <button class="menu-btn" data-panel="help">
+                        <i class="fas fa-question-circle"></i>
+                        <span>Ayuda</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="user-panel">
+                 <div class="user-avatar">
+                    <img src="img/doctor-avatar.jpg" alt="Usuario">
+                </div>
+                <div class="user-info">
+                    <p class="user-name">Dr. Carlos Méndez</p>
+                    <p class="user-role">Periodoncista</p>
+                </div>
+                <button class="user-menu-btn">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+            </div>
+        </aside>
+
+        <main class="app-main">
+            <header class="app-header">
+                <div class="header-left">
+                    <button class="sidebar-toggle">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h2 class="page-title" id="pageTitle">Panel Principal</h2>
+                </div>
+
+                <div class="header-right">
+                    <div class="quick-actions">
+                        <button class="action-btn" title="Nuevo Diagnóstico" data-panel="diagnosis">
+                            <i class="fas fa-plus-circle"></i>
+                        </button>
+                        <button class="action-btn" title="Buscar Paciente" id="searchPatientBtn">
+                            <i class="fas fa-search"></i>
+                        </button>
+                        <button class="action-btn" title="Imprimir" id="printBtn">
+                            <i class="fas fa-print"></i>
+                        </button>
+                    </div>
+
+                    <div class="header-notifications">
+                        <button class="notification-btn">
+                            <i class="fas fa-bell"></i>
+                            <span class="badge">5</span> 
+                        </button>
+                        <button class="message-btn">
+                            <i class="fas fa-envelope"></i>
+                            <span class="badge">3</span> 
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-area" id="contentArea">
+                <!-- ...existing code... -->
+<!-- Todo tu código existente permanece igual hasta la sección patient-info -->
+<section class="content-panel" id="obtener_diagnostico">
+    <div class="panel-header">
+        <h3><i class="fas fa-file-medical-alt"></i> Visualizar Diagnósticos</h3>
+        <div class="panel-actions">
+            <button class="btn btn-secondary" data-panel="dashboard">
+                <i class="fas fa-times"></i> Cancelar
+            </button>
+        </div>
+    </div>
+    
+    <div class="panel-body">
+        <!-- Paso 1: Selección de paciente -->
+        <div class="diagnosis-step active" id="diagnosticStep1">
+            <div class="step-header">
+                <span class="step-number">1</span>
+                <h4>Seleccionar Paciente</h4>
+            </div>
+            <div class="step-content">
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="diagnosticPatientSearch" placeholder="Buscar paciente...">
+                </div>
+                <div class="patient-list" id="diagnosticPatientList">
+                    <div class="loading-state">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Cargando pacientes...</span>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-next" id="diagnosticStep1NextBtn" disabled>
+                        Siguiente <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Paso 2: Selección de diagnóstico -->
+        <div class="diagnosis-step" id="diagnosticStep2">
+            <div class="step-header">
+                <span class="step-number">2</span>
+                <h4>Seleccionar Diagnóstico</h4>
+            </div>
+            <div class="step-content">
+                <div class="patient-preview-container" id="diagnosticPreviewContainer">
+                    <div class="patient-preview" id="diagnosticPreview"></div>
+                </div>
+                <div class="diagnostic-list-container">
+                    <div class="diagnostic-list" id="diagnosticList"></div>
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-prev">
+                        <i class="fas fa-arrow-left"></i> Anterior
+                    </button>
+                    <button class="btn btn-primary" id="viewDiagnosticBtn" disabled>
+                        <i class="fas fa-eye"></i> Ver Diagnóstico Completo
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Paso 3: Ficha completa del diagnóstico -->
+        <div class="diagnosis-step" id="diagnosticStep3">
+            <div class="step-header">
+                <span class="step-number">3</span>
+                <h4>Ficha de Diagnóstico</h4>
+            </div>
+            <div class="step-content">
+                <div class="diagnostic-full-view" id="diagnosticFullView"></div>
+                <div class="step-actions">
+                    <button class="btn btn-prev">
+                        <i class="fas fa-arrow-left"></i> Volver a la lista
+                    </button>
+                    <button class="btn btn-secondary" id="printDiagnosticBtn">
+                        <i class="fas fa-print"></i> Imprimir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<script> 
+// Reemplaza la sección del script de diagnósticos en tu archivo principal
+document.addEventListener('DOMContentLoaded', function () {
+    // Elementos del DOM
+    const diagnosticPatientSearch = document.getElementById('diagnosticPatientSearch');
+    const diagnosticPatientList = document.getElementById('diagnosticPatientList');
+    const diagnosticStep1NextBtn = document.getElementById('diagnosticStep1NextBtn');
+    const diagnosticPreviewContainer = document.getElementById('diagnosticPreviewContainer');
+    const diagnosticPreview = document.getElementById('diagnosticPreview');
+    const diagnosticList = document.getElementById('diagnosticList');
+    const viewDiagnosticBtn = document.getElementById('viewDiagnosticBtn');
+    const diagnosticFullView = document.getElementById('diagnosticFullView');
+    const printDiagnosticBtn = document.getElementById('printDiagnosticBtn');
+    
+    // Variables de estado
+    let selectedPatient = null;
+    let selectedDiagnostic = null;
+    let diagnosticos = [];
+    
+    // Paso 1: Buscar y seleccionar paciente
+    async function buscarPacientesDiagnosticos(busqueda = '') {
+        diagnosticPatientList.innerHTML = `
+            <div class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Cargando pacientes...</span>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch(`get_pacientes.php?search=${encodeURIComponent(busqueda)}`);
+            const data = await response.json();
+            
+            if (!data.success) throw new Error(data.message || 'Error al obtener los datos');
+            
+            diagnosticPatientList.innerHTML = '';
+            diagnosticStep1NextBtn.disabled = true;
+            
+            if (data.pacientes.length === 0) {
+                diagnosticPatientList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-user-slash"></i>
+                        <p>No se encontraron pacientes</p>
+                        ${busqueda ? `<small>Para: "${busqueda}"</small>` : ''}
+                    </div>
+                `;
+                return;
+            }
+            
+            data.pacientes.forEach(paciente => {
+                const patientItem = document.createElement('div');
+                patientItem.className = 'patient-item';
+                patientItem.style.cursor = 'pointer';
+                patientItem.innerHTML = `
+                    <div class="patient-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="patient-info">
+                        <h5>${paciente.nombre} ${paciente.apellido}</h5>
+                        <p>Cédula: ${paciente.cedula} | Edad: ${paciente.edad}</p>
+                    </div>
+                `;
+                
+                patientItem.addEventListener('click', function() {
+                    document.querySelectorAll('.patient-item').forEach(item => {
+                        item.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    selectedPatient = paciente;
+                    diagnosticStep1NextBtn.disabled = false;
+                });
+                
+                diagnosticPatientList.appendChild(patientItem);
+            });
+        } catch (error) {
+            console.error("Error en buscarPacientesDiagnosticos:", error);
+            diagnosticPatientList.innerHTML = `
+                <div class="error-state">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>Error al cargar pacientes</p>
+                    <small>${error.message}</small>
+                </div>
+            `;
+        }
+    }
+    
+    // Navegación entre pasos
+    function activateStep(stepNumber) {
+        document.querySelectorAll('.diagnosis-step').forEach(step => {
+            step.classList.remove('active');
+        });
+        document.getElementById(`diagnosticStep${stepNumber}`).classList.add('active');
+    }
+    
+    // Botón siguiente del paso 1
+    diagnosticStep1NextBtn.addEventListener('click', async function() {
+        if (!selectedPatient) return;
+        
+        // Mostrar vista previa del paciente
+        diagnosticPreview.innerHTML = `
+            <div class="preview-content">
+                <div class="preview-avatar">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+                <div class="preview-info">
+                    <h4>${selectedPatient.nombre} ${selectedPatient.apellido}</h4>
+                    <p>Cédula: ${selectedPatient.cedula}</p>
+                    <p>Edad: ${selectedPatient.edad} años</p>
+                </div>
+            </div>
+        `;
+        diagnosticPreviewContainer.style.display = 'block';
+        
+        // Cargar diagnósticos del paciente
+        await cargarDiagnosticosPaciente(selectedPatient.id);
+        
+        // Ir al paso 2
+        activateStep(2);
+    });
+    
+    // Botón anterior del paso 2
+    document.querySelector('#diagnosticStep2 .btn-prev').addEventListener('click', function() {
+        activateStep(1);
+    });
+    
+    // Botón anterior del paso 3
+    document.querySelector('#diagnosticStep3 .btn-prev').addEventListener('click', function() {
+        activateStep(2);
+    });
+    
+    // Cargar diagnósticos del paciente seleccionado
+    async function cargarDiagnosticosPaciente(pacienteId) {
+        diagnosticList.innerHTML = `
+            <div class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Cargando diagnósticos...</span>
+            </div>
+        `;
+        viewDiagnosticBtn.disabled = true;
+        
+        try {
+            const response = await fetch(`get_diagnosticos.php?id_paciente=${pacienteId}`);
+            const data = await response.json();
+            
+            if (!data.success) throw new Error(data.message || 'Error al obtener los diagnósticos');
+            
+            diagnosticList.innerHTML = '';
+            diagnosticos = data.diagnosticos;
+            selectedDiagnostic = null;
+            
+            if (diagnosticos.length === 0) {
+                diagnosticList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-file-medical"></i>
+                        <p>No se encontraron diagnósticos para este paciente</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            diagnosticos.forEach((diagnostico, index) => {
+                const diagnosticItem = document.createElement('div');
+                diagnosticItem.className = 'diagnostic-item';
+                diagnosticItem.style.cursor = 'pointer';
+                diagnosticItem.style.padding = '15px';
+                diagnosticItem.style.margin = '10px 0';
+                diagnosticItem.style.border = '1px solid #2c364d';
+                diagnosticItem.style.borderRadius = '8px';
+                diagnosticItem.style.backgroundColor = '#232b3e';
+                diagnosticItem.style.transition = 'all 0.3s ease';
+                
+                // Seleccionar automáticamente el primer diagnóstico
+                if (index === 0) {
+                    diagnosticItem.classList.add('selected');
+                    diagnosticItem.style.backgroundColor = '#007bff';
+                    diagnosticItem.style.borderColor = '#007bff';
+                    selectedDiagnostic = diagnostico;
+                    viewDiagnosticBtn.disabled = false;
+                }
+                
+                diagnosticItem.innerHTML = `
+                    <div class="diagnostic-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <div class="diagnostic-date" style="display: flex; align-items: center; gap: 8px; color: #fff;">
+                            <i class="fas fa-calendar-day"></i>
+                            <strong>${diagnostico.fecha_corta}</strong>
+                        </div>
+                        ${diagnostico.id_radiografia ? `
+                        <div class="diagnostic-radiography" style="display: flex; align-items: center; gap: 8px; color: #90caf9; font-size: 13px;">
+                            <i class="fas fa-x-ray"></i>
+                            Radiografía ID: ${diagnostico.id_radiografia}
+                        </div>
+                        ` : ''}
+                    </div>
+                    <div class="diagnostic-content">
+                        <p style="color: #c9d1e6; margin: 0; line-height: 1.4; font-size: 14px;">
+                            ${diagnostico.descripcion_diagnostico ? 
+                                diagnostico.descripcion_diagnostico.substring(0, 150) + 
+                                (diagnostico.descripcion_diagnostico.length > 150 ? '...' : '') : 
+                                'No hay descripción disponible'}
+                        </p>
+                    </div>
+                `;
+                
+                // Agregar efectos hover
+                diagnosticItem.addEventListener('mouseenter', function() {
+                    if (!this.classList.contains('selected')) {
+                        this.style.backgroundColor = '#2c3e50';
+                        this.style.transform = 'translateY(-2px)';
+                        this.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+                    }
+                });
+                
+                diagnosticItem.addEventListener('mouseleave', function() {
+                    if (!this.classList.contains('selected')) {
+                        this.style.backgroundColor = '#232b3e';
+                        this.style.transform = 'translateY(0)';
+                        this.style.boxShadow = 'none';
+                    }
+                });
+                
+                diagnosticItem.addEventListener('click', function() {
+                    document.querySelectorAll('.diagnostic-item').forEach(item => {
+                        item.classList.remove('selected');
+                        item.style.backgroundColor = '#232b3e';
+                        item.style.borderColor = '#2c364d';
+                    });
+                    this.classList.add('selected');
+                    this.style.backgroundColor = '#007bff';
+                    this.style.borderColor = '#007bff';
+                    this.style.transform = 'scale(1.02)';
+                    selectedDiagnostic = diagnostico;
+                    viewDiagnosticBtn.disabled = false;
+                });
+                
+                diagnosticList.appendChild(diagnosticItem);
+            });
+        } catch (error) {
+            console.error("Error al cargar diagnósticos:", error);
+            diagnosticList.innerHTML = `
+                <div class="error-state">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>Error al cargar diagnósticos</p>
+                    <small>${error.message}</small>
+                </div>
+            `;
+        }
+    }
+    
+    // Ver diagnóstico completo
+    viewDiagnosticBtn.addEventListener('click', function() {
+        if (!selectedDiagnostic) return;
+        mostrarDiagnosticoCompleto(selectedDiagnostic);
+        activateStep(3);
+    });
+    
+    // Mostrar diagnóstico completo en ficha detallada
+// Reemplaza la función mostrarDiagnosticoCompleto existente en tu index.php con esta versión mejorada
+function mostrarDiagnosticoCompleto(diagnostico) {
+    diagnosticFullView.innerHTML = `
+        <div class="diagnostic-full-header" style="background: linear-gradient(135deg, #007bff, #28a745); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+            <h4 style="margin: 0; color: white !important; font-size: 22px;">
+                <i class="fas fa-file-medical-alt"></i> Diagnóstico Periodontal
+            </h4>
+            <div class="diagnostic-meta" style="margin-top: 12px; display: flex; gap: 20px; flex-wrap: wrap;">
+                <div class="meta-item" style="display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-calendar-alt" style="color: #fff;"></i>
+                    <span style="color: #f8f9fa; font-weight: 500;">Fecha: ${diagnostico.fecha_formateada}</span>
+                </div>
+                ${diagnostico.id_radiografia ? `
+                <div class="meta-item" style="display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-x-ray" style="color: #fff;"></i>
+                    <span style="color: #f8f9fa; font-weight: 500;">Radiografía ID: ${diagnostico.id_radiografia}</span>
+                </div>
+                ` : ''}
+            </div>
+        </div>
+        
+        <div class="diagnostic-patient-info" style="background: #f8f9fa; padding: 20px; border-bottom: 1px solid #dee2e6; display: flex; align-items: center; gap: 15px;">
+            <div class="patient-avatar" style="width: 60px; height: 60px; background: linear-gradient(135deg, #6c757d, #495057); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-user-circle" style="font-size: 40px; color: white;"></i>
+            </div>
+            <div class="patient-details">
+                <h5 style="margin: 0 0 5px 0; color: #343a40; font-size: 18px;">${selectedPatient.nombre} ${selectedPatient.apellido}</h5>
+                <p style="margin: 2px 0; color: #6c757d;"><strong>Cédula:</strong> ${selectedPatient.cedula}</p>
+                <p style="margin: 2px 0; color: #6c757d;"><strong>Edad:</strong> ${selectedPatient.edad} años</p>
+            </div>
+        </div>
+        
+        <div class="diagnostic-content-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 25px; background: white;">
+            <!-- Columna izquierda: Descripción del diagnóstico -->
+            <div class="diagnostic-content-section">
+                <h5 style="color: #343a40; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-file-medical-alt" style="color: #007bff;"></i> 
+                    Descripción del Diagnóstico
+                </h5>
+                <div class="diagnostic-text" style="background: #f8f9fa; padding: 20px; border-radius: 8px; border-left: 4px solid #007bff; height: 300px; overflow-y: auto;">
+                    ${diagnostico.descripcion_diagnostico ? 
+                        `<p style="color: #343a40; line-height: 1.6; margin: 0; white-space: pre-wrap;">${diagnostico.descripcion_diagnostico}</p>` : 
+                        '<p style="color: #6c757d; font-style: italic; margin: 0;">No se proporcionó una descripción detallada</p>'}
+                </div>
+            </div>
+            
+            <!-- Columna derecha: Radiografía -->
+            ${diagnostico.id_radiografia ? `
+            <div class="radiography-section">
+                <h5 style="color: #343a40; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-x-ray" style="color: #28a745;"></i> 
+                    Radiografía Asociada
+                </h5>
+                <div class="radiography-viewer" style="background: #f8f9fa; border-radius: 8px; border: 2px solid #dee2e6; overflow: hidden; height: 300px; position: relative;">
+                    <div id="radiographyLoader" class="radiography-loader" style="display: flex; align-items: center; justify-content: center; height: 100%; color: #6c757d;">
+                        <div style="text-align: center;">
+                            <i class="fas fa-spinner fa-spin" style="font-size: 24px; margin-bottom: 10px;"></i>
+                            <p>Cargando radiografía...</p>
+                        </div>
+                    </div>
+                    <img id="radiographyImage" 
+                         style="width: 100%; height: 100%; object-fit: contain; display: none; cursor: zoom-in; transition: transform 0.3s ease;" 
+                         onload="this.style.display='block'; document.getElementById('radiographyLoader').style.display='none';"
+                         onerror="document.getElementById('radiographyLoader').innerHTML='<div style=&quot;text-align:center;color:#dc3545;&quot;><i class=&quot;fas fa-exclamation-triangle&quot; style=&quot;font-size:24px;margin-bottom:10px;&quot;></i><p>Error al cargar la radiografía</p></div>';"
+                         onclick="openRadiographyModal(this.src)"
+                         title="Haga clic para ver en tamaño completo" />
+                </div>
+                <div class="radiography-controls" style="margin-top: 15px; display: flex; gap: 10px; justify-content: center;">
+                    <button class="btn btn-secondary btn-sm" onclick="openRadiographyModal(document.getElementById('radiographyImage').src)" 
+                            style="background: #6c757d; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-search-plus"></i> Ver Ampliada
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="downloadRadiography('${diagnostico.id_radiografia}')" 
+                            style="background: #17a2b8; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-download"></i> Descargar
+                    </button>
+                </div>
+            </div>
+            ` : `
+            <div class="no-radiography-section">
+                <h5 style="color: #343a40; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-x-ray" style="color: #6c757d;"></i> 
+                    Radiografía
+                </h5>
+                <div class="no-radiography-placeholder" style="background: #f8f9fa; border-radius: 8px; border: 2px dashed #dee2e6; height: 300px; display: flex; align-items: center; justify-content: center; color: #6c757d;">
+                    <div style="text-align: center;">
+                        <i class="fas fa-image" style="font-size: 48px; margin-bottom: 15px; opacity: 0.5;"></i>
+                        <p style="margin: 0; font-style: italic;">No hay radiografía asociada a este diagnóstico</p>
+                    </div>
+                </div>
+            </div>
+            `}
+        </div>
+    `;
+    
+    // Cargar la radiografía si existe
+    if (diagnostico.id_radiografia) {
+        cargarRadiografiaDelDiagnostico(diagnostico.id_radiografia);
+    }
+}
+
+// Función para cargar la radiografía del diagnóstico
+async function cargarRadiografiaDelDiagnostico(idRadiografia) {
+    try {
+        const response = await fetch(`get_radiografia_by_id.php?id=${idRadiografia}`);
+        const data = await response.json();
+        
+        if (data.success && data.radiografia) {
+            const img = document.getElementById('radiographyImage');
+            if (img) {
+                img.src = data.radiografia.ruta_archivo;
+                img.alt = `Radiografía ID: ${idRadiografia}`;
+            }
+        } else {
+            document.getElementById('radiographyLoader').innerHTML = `
+                <div style="text-align:center;color:#dc3545;">
+                    <i class="fas fa-exclamation-triangle" style="font-size:24px;margin-bottom:10px;"></i>
+                    <p>No se pudo cargar la radiografía</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error al cargar radiografía:', error);
+        document.getElementById('radiographyLoader').innerHTML = `
+            <div style="text-align:center;color:#dc3545;">
+                <i class="fas fa-exclamation-triangle" style="font-size:24px;margin-bottom:10px;"></i>
+                <p>Error de conexión</p>
+            </div>
+        `;
+    }
+}
+
+// Modal para ver radiografía en tamaño completo
+function openRadiographyModal(imageSrc) {
+    if (!imageSrc) return;
+    
+    // Crear modal si no existe
+    let modal = document.getElementById('radiographyModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'radiographyModal';
+        modal.className = 'radiography-modal';
+        modal.innerHTML = `
+            <div class="radiography-modal-content">
+                <div class="radiography-modal-header">
+                    <h4><i class="fas fa-x-ray"></i> Radiografía - Vista Ampliada</h4>
+                    <button class="radiography-modal-close" onclick="closeRadiographyModal()">&times;</button>
+                </div>
+                <div class="radiography-modal-body">
+                    <img id="radiographyModalImage" src="" alt="Radiografía" />
+                </div>
+                <div class="radiography-modal-footer">
+                    <button class="btn btn-secondary" onclick="closeRadiographyModal()">
+                        <i class="fas fa-times"></i> Cerrar
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        
+        // Agregar estilos del modal
+        if (!document.getElementById('radiographyModalStyles')) {
+            const style = document.createElement('style');
+            style.id = 'radiographyModalStyles';
+            style.innerHTML = `
+                .radiography-modal {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0, 0, 0, 0.9);
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 3000;
+                    backdrop-filter: blur(5px);
+                }
+                
+                .radiography-modal.active {
+                    display: flex;
+                }
+                
+                .radiography-modal-content {
+                    background: white;
+                    border-radius: 12px;
+                    max-width: 90vw;
+                    max-height: 90vh;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
+                    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+                }
+                
+                .radiography-modal-header {
+                    padding: 15px 20px;
+                    background: #007bff;
+                    color: white;
+                    display: flex;
+                    justify-content: between;
+                    align-items: center;
+                }
+                
+                .radiography-modal-header h4 {
+                    margin: 0;
+                    color: white !important;
+                }
+                
+                .radiography-modal-close {
+                    background: none;
+                    border: none;
+                    color: white;
+                    font-size: 24px;
+                    cursor: pointer;
+                    margin-left: auto;
+                }
+                
+                .radiography-modal-body {
+                    padding: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-height: 400px;
+                    max-height: 70vh;
+                    overflow: auto;
+                }
+                
+                .radiography-modal-body img {
+                    max-width: 100%;
+                    max-height: 100%;
+                    object-fit: contain;
+                }
+                
+                .radiography-modal-footer {
+                    padding: 15px 20px;
+                    text-align: center;
+                    border-top: 1px solid #dee2e6;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+    }
+    
+    // Mostrar la imagen en el modal
+    document.getElementById('radiographyModalImage').src = imageSrc;
+    modal.classList.add('active');
+    
+    // Cerrar modal con ESC
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeRadiographyModal();
+    });
+}
+
+// Función para cerrar el modal de radiografía
+function closeRadiographyModal() {
+    const modal = document.getElementById('radiographyModal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+}
+
+// Función para descargar radiografía
+async function downloadRadiography(idRadiografia) {
+    try {
+        const response = await fetch(`get_radiografia_by_id.php?id=${idRadiografia}`);
+        const data = await response.json();
+        
+        if (data.success && data.radiografia) {
+            const link = document.createElement('a');
+            link.href = data.radiografia.ruta_archivo;
+            link.download = `Radiografia_${idRadiografia}.jpg`;
+            link.click();
+        } else {
+            alert('No se pudo descargar la radiografía');
+        }
+    } catch (error) {
+        console.error('Error al descargar radiografía:', error);
+        alert('Error al descargar la radiografía');
+    }
+}
+
+// Estilos adicionales para mejorar la visualización en pantallas pequeñas
+const additionalStyles = `
+    @media (max-width: 768px) {
+        .diagnostic-content-container {
+            grid-template-columns: 1fr !important;
+            gap: 15px !important;
+        }
+        
+        .radiography-viewer,
+        .diagnostic-text {
+            height: 250px !important;
+        }
+        
+        .radiography-controls {
+            flex-direction: column !important;
+            align-items: center !important;
+        }
+        
+        .radiography-modal-content {
+            max-width: 95vw !important;
+            max-height: 95vh !important;
+        }
+    }
+`;
+
+// Agregar estilos adicionales
+if (!document.getElementById('diagnosticRadiographyStyles')) {
+    const style = document.createElement('style');
+    style.id = 'diagnosticRadiographyStyles';
+    style.innerHTML = additionalStyles;
+    document.head.appendChild(style);
+}
+    
+    // Función para ver radiografía (placeholder)
+    window.verRadiografia = function(idRadiografia) {
+        // Implementar según tu backend
+        alert(`Mostrar radiografía ID: ${idRadiografia}`);
+        // Ejemplo: window.open(`ver_radiografia.php?id=${idRadiografia}`, '_blank');
+    };
+    
+    // Función para imprimir diagnóstico
+    printDiagnosticBtn.addEventListener('click', function() {
+        if (!selectedDiagnostic) return;
+        window.print();
+        // O también: window.open(`imprimir_diagnostico.php?id=${selectedDiagnostic.id_diagnostico}`, '_blank');
+    });
+    
+    // Configurar búsqueda en tiempo real
+    if (diagnosticPatientSearch) {
+        diagnosticPatientSearch.addEventListener('input', function() {
+            buscarPacientesDiagnosticos(this.value);
+        });
+    }
+    
+    // Cargar pacientes al abrir el panel
+    document.querySelectorAll('.menu-btn[data-panel="obtener_diagnostico"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            activateStep(1);
+            selectedPatient = null;
+            selectedDiagnostic = null;
+            diagnosticos = [];
+            if (diagnosticPatientList.children.length === 0 || 
+                diagnosticPatientList.querySelector('.empty-state') || 
+                diagnosticPatientList.querySelector('.error-state')) {
+                buscarPacientesDiagnosticos();
+            }
+        });
+    });
+    
+    // Inicializar
+    buscarPacientesDiagnosticos();
+});</script>
+<section class="content-panel" id="patient-info">
+    <div class="panel-header">
+        <h3><i class="fas fa-id-badge"></i> Información de Pacientes</h3>
+    </div>
+    <div class="panel-body">
+        <!-- Vista previa arriba de la búsqueda -->
+        <div class="patient-preview-container" id="patientPreviewContainer" style="display: none;">
+            <div class="patient-preview" id="patientPreview"></div>
+        </div>
+        
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="patientInfoSearch" placeholder="Buscar paciente...">
+        </div>
+        
+        <div class="patient-list" id="patientInfoList"></div>
+        
+        <!-- Contenedor para la ficha completa (inicialmente oculto) -->
+        <div class="patient-full-view-container" id="patientFullViewContainer" style="display: none;">
+            <div class="patient-full-view" id="patientFullView"></div>
+        </div>
+    </div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Elementos
+    const abrirModalBtn = document.getElementById('abrirModalRadiografia');
+    const modal = document.getElementById('radiografiaModal');
+    const closeModalBtn = document.getElementById('closeRadiografiaModal');
+    const gallery = document.getElementById('radiografiaModalGallery');
+    const confirmBtn = document.getElementById('confirmRadiografiaBtn');
+    const inputPaciente = document.getElementById('dpPacienteId');
+    const inputRadiografia = document.getElementById('dpRadiografia');
+    const seleccionadaDiv = document.getElementById('radiografiaSeleccionada');
+
+    let radiografias = [];
+    let seleccionada = null;  // Aquí estaba el error (se había colado un "as")
+
+    // Abrir modal
+    abrirModalBtn.addEventListener('click', async function() {
+        if (!inputPaciente.value) {
+            alert('Primero selecciona un paciente');
+            return;
+        }
+        modal.classList.add('active');
+        confirmBtn.disabled = true;
+        seleccionada = null;
+        seleccionadaDiv.innerHTML = '';
+        gallery.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Cargando radiografías...</div>';
+        
+        // Cargar radiografías del paciente
+        try {
+            const res = await fetch('get_radiografias.php?id_paciente=' + inputPaciente.value);
+            const data = await res.json();
+            
+            if (data.success && data.radiografias.length > 0) {
+                radiografias = data.radiografias;
+                gallery.innerHTML = '';
+                
+                data.radiografias.forEach(r => {
+                    const item = document.createElement('div');
+                    item.className = 'radiography-item';
+                    item.style.cursor = 'pointer';
+
+                    item.innerHTML = `
+                        <div class="radiography-thumbnail">
+                            <img src="${r.ruta_archivo}" alt="Radiografía ${r.id_radiografia}" />
+                        </div>
+                        <div class="radiography-info" style="color:#fff;">
+                            <h5>ID: ${r.id_radiografia}</h5>
+                            ${r.descripcion ? `<p>${r.descripcion}</p>` : ''}
+                            <small>Fecha: ${r.fecha_subida}</small>
+                        </div>
+                    `;
+
+                    item.addEventListener('click', function() {
+                        // Remover selección previa
+                        gallery.querySelectorAll('.radiography-item').forEach(i => {
+                            i.style.border = 'none';
+                            i.style.transform = 'none';
+                        });
+                        
+                        // Resaltar elemento seleccionado
+                        item.style.border = '2px solid #2196f3';
+                        item.style.transform = 'scale(1.02)';
+                        seleccionada = r;
+                        confirmBtn.disabled = false;
+                    });
+                    
+                    gallery.appendChild(item);
+                });
+            } else {
+                gallery.innerHTML = '<div class="empty-state"><i class="fas fa-folder-open"></i> No hay radiografías</div>';
+            }
+        } catch (error) {
+            console.error('Error al cargar radiografías:', error);
+            gallery.innerHTML = '<div class="error-state"><i class="fas fa-exclamation-triangle"></i> Error al cargar radiografías</div>';
+        }
+    });
+
+    // Cerrar modal
+    closeModalBtn.addEventListener('click', function() {
+        modal.classList.remove('active');
+    });
+
+    // Confirmar selección
+    confirmBtn.addEventListener('click', function() {
+        if (!seleccionada) return;
+        
+        inputRadiografia.value = seleccionada.id_radiografia;
+        seleccionadaDiv.innerHTML = `
+            <img src="${seleccionada.ruta_archivo}" alt="Radiografía seleccionada" 
+                 style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1.5px solid #2196f3;">
+            <div>
+                <strong>ID: ${seleccionada.id_radiografia}</strong><br>
+                <small style="color:#90caf9;">${seleccionada.fecha_subida}</small>
+                ${seleccionada.descripcion ? `<p style="margin-top:5px;font-size:12px;">${seleccionada.descripcion}</p>` : ''}
+            </div>
+        `;
+        modal.classList.remove('active');
+    });
+
+    // Cerrar modal con ESC o clic fuera
+    window.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') modal.classList.remove('active');
+    });
+    
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) modal.classList.remove('active');
+    });
+});
+</script>
+
+<section class="content-panel" id="diagnostico_periodontal">
+    <div class="panel-header">
+        <h3><i class="fas fa-stethoscope"></i> Realizar Diagnóstico Periodontal</h3>
+        <div class="panel-actions">
+            <button class="btn btn-secondary" data-panel="dashboard">
+                <i class="fas fa-times"></i> Cancelar
+            </button>
+        </div>
+    </div>
+  <form id="diagnosticoPeriodontalForm" method="post" onsubmit="return guardarDiagnostico(event)">
+        <div class="form-section">
+            <h4><i class="fas fa-user"></i> Selección de Paciente</h4>
+ <!-- Reemplaza los campos del formulario de diagnóstico por este bloque para agregar iconos a cada campo -->
+<div class="form-grid">
+    <div class="form-group" style="position:relative;">
+        <label for="dpPacienteSearch"><i class="fas fa-user"></i> Paciente</label>
+        <i class="fas fa-user input-icon"></i>
+        <input type="text" id="dpPacienteSearch" placeholder="Buscar paciente por nombre o cédula..." autocomplete="off" required>
+        <input type="hidden" name="id_paciente" id="dpPacienteId" required>
+        <div id="dpPacienteResults" class="autocomplete-results"></div>
+    </div>
+<!-- ...existing code... -->
+<div class="form-group" style="position:relative;">
+    <label for="dpRadiografia"><i class="fas fa-x-ray"></i> Radiografía</label>
+    <input type="hidden" name="id_radiografia" id="dpRadiografia" required>
+    <div id="radiografiaSeleccionada" style="display:flex;align-items:center;gap:12px;margin-top:6px;"></div>
+    <button type="button" class="btn btn-secondary" id="abrirModalRadiografia" style="margin-top:8px;">
+        <i class="fas fa-images"></i> Elegir radiografía
+    </button>
+</div>
+<!-- ...existing code... -->
+    <div class="form-group" style="position:relative;">
+        <label for="fecha_diagnostico"><i class="fas fa-calendar-day"></i> Fecha</label>
+        <i class="fas fa-calendar-day input-icon"></i>
+        <input type="date" name="fecha_diagnostico" id="fecha_diagnostico" required>
+    </div>
+    <div class="form-group full-width" style="position:relative;">
+        <label for="descripcion_diagnostico"><i class="fas fa-file-medical-alt"></i> Descripción</label>
+        <i class="fas fa-file-medical-alt input-icon"></i>
+        <textarea name="descripcion_diagnostico" id="descripcion_diagnostico" maxlength="2500" placeholder="Describe el diagnóstico..." style="min-height:120px;resize:vertical;"></textarea>
+    </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:18px;">
+                <i class="fas fa-save"></i> Guardar Diagnóstico
+            </button>
+        </div>
+    </form>
+</section>
+<!-- Modal de selección de radiografía -->
+<!-- Modal de selección de radiografía -->
+<!-- Modal de selección de radiografía -->
+<div id="radiografiaModal" class="image-modal">
+  <div class="modal-content">
+    <span class="close-button" id="closeRadiografiaModal">&times;</span>
+    <h4><i class="fas fa-x-ray"></i> Selecciona una radiografía</h4>
+    <div id="radiografiaModalGallery" class="radiography-gallery"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="confirmRadiografiaBtn" disabled>Confirmar selección</button>
+    </div>
+  </div>
+</div>
+
+
+
+<script>
+
+// Mejora el autocompletado para mostrar ícono y datos del paciente
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('dpPacienteSearch');
+    const resultsDiv = document.getElementById('dpPacienteResults');
+    const hiddenId = document.getElementById('dpPacienteId');
+    const radiografiaSelect = document.getElementById('dpRadiografia');
+
+    if (searchInput) {
+        searchInput.addEventListener('input', async function () {
+            const query = this.value.trim();
+            hiddenId.value = '';
+            radiografiaSelect.innerHTML = '<option value="">Seleccione una radiografía</option>';
+            if (query.length < 2) {
+                resultsDiv.innerHTML = '';
+                return;
+            }
+            try {
+                const res = await fetch('get_pacientes.php?search=' + encodeURIComponent(query));
+                const data = await res.json();
+                if (data.success && data.pacientes.length > 0) {
+                    resultsDiv.classList.add('autocomplete-results');
+                    resultsDiv.innerHTML = data.pacientes.map(p =>
+                        `<div data-id="${p.id}" data-nombre="${p.nombre} ${p.apellido}">
+                            <i class="fas fa-user"></i>
+                            <span><strong>${p.nombre} ${p.apellido}</strong> <small style="color:#888;">(${p.cedula})</small></span>
+                        </div>`
+                    ).join('');
+                } else {
+                    resultsDiv.innerHTML = '<div><i class="fas fa-user-slash"></i> No se encontraron pacientes</div>';
+                }
+            } catch {
+                resultsDiv.innerHTML = '<div><i class="fas fa-exclamation-triangle"></i> Error al buscar pacientes</div>';
+            }
+        });
+
+        resultsDiv.addEventListener('click', function (e) {
+            if (e.target && (e.target.dataset.id || e.target.closest('div[data-id]'))) {
+                const target = e.target.dataset.id ? e.target : e.target.closest('div[data-id]');
+                searchInput.value = target.dataset.nombre;
+                hiddenId.value = target.dataset.id;
+                resultsDiv.innerHTML = '';
+                // Cargar radiografías del paciente seleccionado
+                if (typeof cargarRadiografiasDiagnostico === 'function') {
+                    cargarRadiografiasDiagnostico(hiddenId.value);
+                }
+            }
+        });
+
+        // Cerrar resultados al hacer clic fuera
+        document.addEventListener('click', function (e) {
+            if (!resultsDiv.contains(e.target) && e.target !== searchInput) {
+                resultsDiv.innerHTML = '';
+            }
+        });
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Mostrar el panel al hacer click en el menú
+    document.querySelectorAll('.menu-btn[data-panel="diagnostico_periodontal"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.content-panel').forEach(panel => panel.classList.remove('active'));
+            document.getElementById('diagnostico_periodontal').classList.add('active');
+        });
+    });
+
+    // Llenar pacientes y radiografías dinámicamente
+    async function cargarPacientesDiagnostico() {
+        const select = document.getElementById('dpPaciente');
+        if (!select) return;
+        select.innerHTML = '<option value="">Seleccione un paciente</option>';
+        try {
+            const res = await fetch('get_pacientes.php');
+            const data = await res.json();
+            if (data.success && data.pacientes.length > 0) {
+                data.pacientes.forEach(p => {
+                    select.innerHTML += `<option value="${p.id}">${p.nombre} ${p.apellido} (${p.cedula})</option>`;
+                });
+            }
+        } catch {}
+    }
+    async function cargarRadiografiasDiagnostico(pacienteId) {
+        const select = document.getElementById('dpRadiografia');
+        if (!select) return;
+        select.innerHTML = '<option value="">Seleccione una radiografía</option>';
+        if (!pacienteId) return;
+        try {
+            const res = await fetch('get_radiografias.php?id_paciente=' + pacienteId);
+            const data = await res.json();
+            if (data.success && data.radiografias.length > 0) {
+                data.radiografias.forEach(r => {
+                    select.innerHTML += `<option value="${r.id_radiografia}">ID ${r.id_radiografia} - ${r.fecha_subida}</option>`;
+                });
+            }
+        } catch {}
+    }
+    // Al cambiar paciente, cargar radiografías
+    document.getElementById('dpPaciente').addEventListener('change', function() {
+        cargarRadiografiasDiagnostico(this.value);
+    });
+
+    // Cargar pacientes al abrir el panel
+    document.querySelectorAll('.menu-btn[data-panel="diagnostico_periodontal"]').forEach(btn => {
+        btn.addEventListener('click', cargarPacientesDiagnostico);
+    });
+
+    // Enviar formulario
+    document.getElementById('diagnosticoPeriodontalForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        try {
+            const res = await fetch('guardar_diagnostico.php', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (data.success) {
+                alert('Diagnóstico guardado correctamente');
+                this.reset();
+            } else {
+                alert(data.message || 'Error al guardar diagnóstico');
+            }
+        } catch {
+            alert('Error de comunicación con el servidor');
+        }
+    });
+});
+</script>
+
+<script>
+    async function guardarDiagnostico(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn.innerHTML;
+    
+    // Mostrar estado de carga
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+    submitBtn.disabled = true;
+    
+    try {
+        const formData = new FormData(form);
+        
+        const response = await fetch('guardar_diagnostico.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showNotification(data.message, 'success');
+            // Limpiar formulario si es necesario
+            form.reset();
+            document.getElementById('radiografiaSeleccionada').innerHTML = '';
+        } else {
+            showNotification(data.message || 'Error al guardar diagnóstico', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Error de conexión con el servidor', 'error');
+    } finally {
+        // Restaurar botón
+        submitBtn.innerHTML = originalBtnText;
+        submitBtn.disabled = false;
+    }
+}
+
+// Función mejorada para mostrar notificaciones
+// Función mejorada para mostrar notificaciones
+function showNotification(message, type = 'info') {
+    // Crear contenedor si no existe
+    let container = document.getElementById('notificationContainer');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'notificationContainer';
+        container.className = 'notification-container';
+        document.body.appendChild(container);
+    }
+    
+    // Crear notificación
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    
+    // Contenido de la notificación
+    notification.innerHTML = `
+        <div class="notification-content" style="flex: 1;">
+            <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+        <button class="close-btn" aria-label="Cerrar">&times;</button>
+    `;
+    
+    // Evento para cerrar
+    const closeBtn = notification.querySelector('.close-btn');
+    closeBtn.addEventListener('click', () => {
+        notification.classList.add('fade-out');
+        setTimeout(() => notification.remove(), 300);
+    });
+    
+    // Agregar al contenedor
+    container.appendChild(notification);
+    
+    // Eliminar automáticamente después de 5 segundos
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.classList.add('fade-out');
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 5000);
+    
+    // Asegurar que el contenedor esté visible
+    container.style.display = 'block';
+}
+</script>
+
+<body>
+    <div class="notification-container" id="notificationContainer"></div>
+    <!-- Resto de tu HTML -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const patientInfoSearch = document.getElementById('patientInfoSearch');
+    const patientInfoList = document.getElementById('patientInfoList');
+    const patientPreviewContainer = document.getElementById('patientPreviewContainer');
+    const patientPreview = document.getElementById('patientPreview');
+    const patientFullViewContainer = document.getElementById('patientFullViewContainer');
+    const patientFullView = document.getElementById('patientFullView');
+
+    // Variables para almacenar las referencias de los manejadores de eventos
+    let escKeyHandler = null;
+    let outsideClickHandler = null;
+
+    // Función para buscar pacientes (utiliza tu backend PHP)
+    async function buscarPacientesInfo(busqueda = '') {
+        patientInfoList.innerHTML = `
+            <div class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Cargando pacientes...</span>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch(`get_paciente_info.php?search=${encodeURIComponent(busqueda)}`);
+            if (!response.ok) {
+                throw new Error(`Error HTTP: ${response.status}`);
+            }
+            const data = await response.json();
+            
+            if (!data.success) {
+                throw new Error(data.message || 'Error al obtener los datos de los pacientes');
+            }
+            
+            patientInfoList.innerHTML = '';
+            patientPreviewContainer.style.display = 'none';
+            patientFullViewContainer.style.display = 'none'; 
+            
+            if (data.pacientes.length === 0) {
+                patientInfoList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-user-slash"></i>
+                        <p>No se encontraron pacientes</p>
+                        ${busqueda ? `<small>Para: "${busqueda}"</small>` : ''}
+                    </div>
+                `;
+                return;
+            }
+            
+            data.pacientes.forEach(paciente => {
+                const patientItem = document.createElement('div');
+                patientItem.className = 'patient-item';
+                patientItem.style.cursor = 'pointer';
+                patientItem.innerHTML = `
+                    <div class="patient-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="patient-info">
+                        <h5>${paciente.nombre} ${paciente.apellido}</h5>
+                        <p>Cédula: ${paciente.cedula} | Edad: ${paciente.edad}</p>
+                    </div>
+                `;
+                
+                patientItem.addEventListener('click', function() {
+                    document.querySelectorAll('.patient-item').forEach(item => {
+                        item.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    mostrarVistaPrevia(paciente);
+                });
+                
+                patientInfoList.appendChild(patientItem);
+            });
+        } catch (error) {
+            console.error("Error en buscarPacientesInfo:", error);
+            patientInfoList.innerHTML = `
+                <div class="error-state">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>Error al cargar pacientes</p>
+                    <small>${error.message}</small>
+                </div>
+            `;
+        }
+    }
+
+    // Función para mostrar vista previa del paciente
+    function mostrarVistaPrevia(paciente) {
+        patientPreview.innerHTML = `
+            <div class="preview-content">
+                <div class="preview-avatar">
+                    <i class="fas fa-user-circle default-avatar"></i>
+                </div>
+                <div class="preview-info" style="display: flex; align-items: center; gap: 12px;">
+                    <h4 style="margin: 0 8px 0 0;">${paciente.nombre} ${paciente.apellido}</h4>
+                    <div class="preview-actions" style="margin: 0;">
+                        <button class="view-full-btn" id="viewFullPatientBtn">
+                            <i class="fas fa-id-card"></i> Ver Ficha Completa
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-left: 98px;">
+                <p><strong>Cédula:</strong> ${paciente.cedula}</p>
+                <p><strong>Edad:</strong> ${paciente.edad} años</p>
+            </div>
+        `;
+        
+        patientPreviewContainer.style.display = 'block';
+        patientFullViewContainer.style.display = 'none';
+
+        document.getElementById('viewFullPatientBtn').addEventListener('click', function() {
+            mostrarFichaCompleta(paciente);
+        });
+    }
+
+    // Función para mostrar ficha completa del paciente
+    function mostrarFichaCompleta(paciente) {
+        patientFullView.innerHTML = `
+               <div class="patient-header">
+            <button class="close-btn" id="closeFullViewBtn" aria-label="Cerrar Ficha">
+                <i class="fas fa-times"></i>
+            </button>
+            <div class="patient-avatar-container">
+                <div class="patient-avatar">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+            </div>
+            <h2>${paciente.nombre} ${paciente.apellido}</h2>
+        </div>
+        
+        <div class="patient-body">
+            <div class="info-section">
+                <h4><i class="fas fa-address-card"></i> Datos Personales</h4>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong>Cédula:</strong>
+                        <span>${paciente.cedula}</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Edad:</strong>
+                        <span>${paciente.edad} años</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Género:</strong>
+                        <span>${paciente.genero === 'M' ? 'Masculino' : 'Femenino'}</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Fecha de Registro:</strong>
+                        <span>${paciente.fecha_registro || 'No disponible'}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info-section">
+                <h4><i class="fas fa-phone-alt"></i> Contacto</h4>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong>Teléfono:</strong>
+                        <span>${paciente.telefono || 'No disponible'}</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Correo:</strong>
+                        <span>${paciente.correo || 'No disponible'}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-section">
+                <h4><i class="fas fa-notes-medical"></i> Antecedentes Médicos</h4>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong>Diabetes:</strong>
+                        <span>${paciente.diabetes_paciente === 'Sí' ? 'Sí' : 'No'}</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Hábitos de Fumador:</strong>
+                        <span>${paciente.fumador_paciente || 'No especificado'}</span>
+                    </div>
+                    <div class="info-item full-width-item">
+                        <strong>Alergias:</strong>
+                        <span>${paciente.alergias_paciente || 'Ninguna conocida'}</span>
+                    </div>
+                </div>
+            </div>
+            </div>
+        
+        <div class="patient-footer">
+            <button class="btn btn-primary" onclick="window.print()">
+                <i class="fas fa-print"></i> Imprimir Ficha
+            </button>
+            <button class="btn btn-diagnosis" id="openDiagnosisModalBtn">
+                <i class="fas fa-tooth"></i> Nuevo Diagnóstico
+            </button>
+        </div>
+        `;
+        
+        patientFullViewContainer.style.display = 'flex'; 
+        patientPreviewContainer.style.display = 'none'; 
+
+        // El botón de cerrar se crea dinámicamente, así que el listener se añade aquí.
+        document.getElementById('closeFullViewBtn').addEventListener('click', cerrarFichaCompleta);
+        
+        // Remover listener de tecla ESC anterior si existe y añadir el nuevo
+        if (escKeyHandler) {
+            document.removeEventListener('keydown', escKeyHandler);
+        }
+        escKeyHandler = function(e) {
+            if (e.key === 'Escape' && patientFullViewContainer.style.display === 'flex') {
+                cerrarFichaCompleta();
+            }
+        };
+        document.addEventListener('keydown', escKeyHandler);
+        
+        // Remover listener de clic exterior anterior si existe y añadir el nuevo
+        if (outsideClickHandler) {
+            patientFullViewContainer.removeEventListener('click', outsideClickHandler);
+        }
+        outsideClickHandler = function(e) {
+            if (e.target === patientFullViewContainer && patientFullViewContainer.style.display === 'flex') {
+                cerrarFichaCompleta();
+            }
+        };
+        patientFullViewContainer.addEventListener('click', outsideClickHandler);
+    }
+
+    // Función para cerrar la ficha completa
+    function cerrarFichaCompleta() {
+        patientFullViewContainer.style.display = 'none';
+        
+        if (escKeyHandler) {
+            document.removeEventListener('keydown', escKeyHandler);
+            escKeyHandler = null; 
+        }
+        if (outsideClickHandler) {
+            patientFullViewContainer.removeEventListener('click', outsideClickHandler);
+            outsideClickHandler = null; 
+        }
+    }
+
+    // Estilos para la nueva interfaz (los mismos que proporcionaste)
+    const style = document.createElement('style');
+    style.innerHTML = `
+/* --- Estilos Generales y de Vista Previa --- */
+.preview-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.preview-info h4 {
+    margin: 0 8px 0 0;
+    color: #fff;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preview-actions {
+    margin: 0;
+}
+
+.patient-preview-container {
+    background: #232b3e;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 22px;
+    border: 1px solid #1a2131;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+
+.preview-content {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    position: relative;
+}
+
+.preview-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.preview-info p {
+    margin: 3px 0;
+    font-size: 15px;
+    color: #c9d1e6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preview-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    min-width: 180px;
+    min-height: 48px;
+    z-index: 10;
+    background: transparent;
+    position: relative;
+    overflow: visible !important;
+}
+
+.preview-actions .btn,
+.preview-actions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-weight: 500;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.10);
+    transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+    font-size: 15px;
+    cursor: pointer;
+    outline: none;
+    min-width: 160px;
+    margin-left: 8px;
+    z-index: 2;
+    position: relative;
+}
+
+.preview-actions .btn:hover,
+.preview-actions button:hover {
+    background: #0056b3;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    transform: translateY(-2px) scale(1.04);
+}
+
+/* --- Contenedor Modal Centrado (Solución Principal) --- */
+.patient-full-view-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7); /* Fondo más oscuro para mayor enfoque */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+    box-sizing: border-box;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px); /* Soporte para Safari */
+}
+
+/* --- Estilos de la Ficha Completa del Paciente --- */
+.patient-full-view {
+    width: 100%;
+    max-width: 900px; /* Un poco más ancho para mejor distribución */
+    max-height: 90vh; /* Altura máxima para dejar márgenes */
+    background: #f8fafc; /* Color de fondo base más suave */
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: fadeInModal 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* Se anula el color heredado para los elementos internos de la ficha */
+.patient-full-view * {
+    color: #333 !important; 
+}
+
+@keyframes fadeInModal {
+    from { 
+        opacity: 0; 
+        transform: scale(0.95) translateY(20px); 
+    }
+    to { 
+        opacity: 1; 
+        transform: scale(1) translateY(0);
+    }
+}
+
+.patient-header {
+    background: linear-gradient(135deg, #0a5cbf, #4d8eff);
+    color: white;
+    padding: 20px 25px;
+    position: relative;
+    border-bottom: 1px solid #dee2e6;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.patient-header h2 {
+    color: #fff !important; /* Asegurar color blanco en el título */
+    margin: 0; 
+    font-size: 24px; 
+    font-weight: 600; 
+}
+
+.close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    color: #fff !important;
+    font-size: 22px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+}
+
+.close-btn:hover {
+    background: rgba(255, 255, 255, 0.9);
+    color: #dc3545 !important;
+    transform: scale(1.1) rotate(90deg);
+}
+
+
+/* --- Estilos de Avatares --- */
+.patient-avatar, 
+.preview-avatar { 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: linear-gradient(135deg, #e9ecef 0%, #ced4da 100%); 
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    border: 3px solid #fff;
+    transition: transform 0.3s ease, box-shadow 0.3s ease; 
+}
+.patient-avatar:hover,
+.preview-avatar:hover { 
+    transform: scale(1.05);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+.patient-item .patient-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border-width: 2px;
+}
+
+.patient-item .patient-avatar i {
+    font-size: 24px;
+    color: #6c757d;
+}
+
+.preview-content .preview-avatar { 
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+}
+
+.preview-content .default-avatar { 
+    font-size: 60px;
+    color: #6c757d;
+}
+
+.patient-header .patient-avatar { 
+    width: 70px; 
+    height: 70px;
+    border-radius: 50%;
+    position: relative; 
+}
+
+.patient-header .patient-avatar i {
+    font-size: 45px; 
+    color: #6c757d;
+}
+
+.patient-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+
+
+/* --- Cuerpo y Secciones de Información --- */
+.patient-body {
+    padding: 25px;
+    overflow-y: auto;
+    flex-grow: 1;
+    background: #f8fafc;
+}
+
+.info-section {
+    margin-bottom: 25px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    border: 1px solid #e9ecef;
+    overflow: hidden;
+}
+
+.info-section h4 {
+    color: #fff !important; /* Título de sección en blanco */
+    background: #6c757d; /* Fondo para el título de la sección */
+    margin: 0;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px; 
+    font-size: 17px; 
+    font-weight: 600;
+}
+
+.info-section h4 i {
+    font-size: 1.1em; 
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+    padding: 20px;
+}
+    
+.info-item {
+    background: #f8f9fa;
+    padding: 12px 15px; 
+    border-radius: 6px; 
+    border-left: 4px solid #007bff; /* Acento de color */
+    transition: box-shadow 0.2s;
+}
+
+.info-item:hover {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.info-item strong {
+    display: block;
+    color: #495057; 
+    font-size: 13px; 
+    margin-bottom: 4px; 
+    font-weight: 500; 
+    text-transform: uppercase;
+}
+.info-item span {
+    font-size: 15px; 
+    color: #212529;
+    font-weight: 500;
+}
+
+/* --- Footer de la Ficha --- */
+.patient-footer {
+    padding: 15px 25px; 
+    border-top: 1px solid #dee2e6; 
+    text-align: right; /* Alineación de botones a la derecha */
+    background: #fff; 
+    flex-shrink: 0; 
+}
+
+.patient-footer .btn { 
+    background-color: #007bff;
+    border-color: #007bff;
+    color: white;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 6px;
+    transition: all 0.2s;
+}
+
+.patient-footer .btn:hover {
+    background-color: #0056b3;
+    border-color: #0056b3;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 123, 255, 0.3);
+}
+
+/* --- Estilos de Scrollbar --- */
+.patient-body::-webkit-scrollbar {
+    width: 8px;
+}
+.patient-body::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+.patient-body::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+.patient-body::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* --- Estilos de la Lista de Pacientes (Izquierda) --- */
+.patient-list-container { 
+    max-height: 70vh; 
+    overflow-y: auto;
+    padding-right: 10px; 
+}
+
+.patient-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    border-bottom: 1px solid #2c364d; 
+    transition: background-color 0.2s;
+    border-radius: 8px; 
+    margin-bottom: 8px; 
+    background-color: #232b3e; 
+}
+
+.patient-item:last-child {
+    border-bottom: none; 
+}
+
+.patient-item:hover {
+    background-color: #2c3e50; 
+}
+
+.patient-item.selected {
+    background-color: #007bff; 
+    color: #fff;
+    box-shadow: 0 0 15px rgba(0, 123, 255, 0.5);
+}
+
+.patient-item.selected h5,
+.patient-item.selected p {
+    color: #fff !important; 
+}
+
+.patient-item .patient-info {
+    margin-left: 15px;
+    flex-grow: 1;
+}
+
+.patient-item .patient-info h5 {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #e9ecef; 
+}
+
+.patient-item .patient-info p {
+    margin: 0;
+    font-size: 13px;
+    color: #adb5bd; 
+}
+
+/* --- Estados de Carga, Vacío y Error --- */
+.loading-state, .empty-state, .error-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #adb5bd;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.loading-state i, .empty-state i, .error-state i {
+    font-size: 48px;
+    margin-bottom: 15px;
+    color: #007bff; 
+}
+.empty-state i { color: #6c757d; }
+.error-state i { color: #dc3545; }
+.loading-state span, .empty-state p, .error-state p {
+    font-size: 18px;
+    margin-bottom: 5px;
+}
+.empty-state small, .error-state small {
+    font-size: 14px;
+}
+
+/* --- Media Queries para Responsividad --- */
+@media (max-width: 768px) {
+    .preview-actions .btn,
+    .preview-actions button {
+        padding: 8px 12px; 
+        font-size: 13px;
+        min-width: auto; 
+    }
+    
+    .preview-actions {
+        margin-left: 8px;
+        flex-direction: column; 
+        gap: 5px;
+    }
+    
+    .patient-full-view {
+        max-width: 95vw; 
+        max-height: 95vh;
+    }
+
+    .patient-header {
+        flex-direction: column;
+        text-align: center;
+        gap: 15px;
+    }
+    
+    .patient-header h2 {
+        font-size: 20px; 
+    }
+
+    .info-section h4 {
+        font-size: 16px; 
+    }
+
+    .info-grid {
+        grid-template-columns: 1fr; /* Una columna en móviles */
+    }
+}
+    `;
+    document.head.appendChild(style);
+
+    if (patientInfoSearch) {
+        patientInfoSearch.addEventListener('input', function() {
+            buscarPacientesInfo(this.value);
+        });
+    }
+
+    const infoBtn = document.querySelector('[data-panel="patient-info"]');
+    if (infoBtn) {
+        infoBtn.addEventListener('click', function() {
+            if (patientInfoList.children.length === 0 || patientInfoList.querySelector('.empty-state') || patientInfoList.querySelector('.error-state')) {
+                buscarPacientesInfo();
+            }
+        });
+    }
+    
+    // Carga inicial de pacientes (opcional)
+    // buscarPacientesInfo(); // Descomenta si quieres cargar todos al inicio
+});
+
+</script>
+
+<!-- El resto de tu código permanece exactamente igual -->
+<!-- ...existing code... -->
+                <section class="content-panel active" id="dashboard">
+                    <div class="welcome-banner">
+                        <div class="welcome-text">
+                            <h3>Bienvenido, <span>Dr. Méndez</span></h3>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-icon bg-blue">
+                                    <i class="fas fa-procedures"></i>
+                                </div>
+                                <div class="stat-info">
+                                    <h4 id="totalPacientesCount">Cargando...</h4>
+                                    <p>Pacientes Activos</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon bg-green">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h4>842</h4> 
+                                <p>Diagnósticos Completados</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon bg-orange">
+                                <i class="fas fa-calendar-day"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h4>15</h4> 
+                                <p>Citas para Hoy</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon bg-purple">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h4>92.4%</h4> 
+                                <p>Precisión del Modelo</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="content-panel" id="new-patient">
+    <div class="panel-header">
+        <h3><i class="fas fa-user-plus"></i> Nuevo Paciente</h3>
+        <div class="panel-actions">
+            <button class="btn btn-secondary" data-panel="dashboard">
+                <i class="fas fa-times"></i> Cancelar
+            </button>
+        </div>
+    </div>
+
+    <form action="guardar_paciente.php" id="patientForm" method="post">
+        <div class="form-section">
+            <h4><i class="fas fa-id-card"></i> Información Básica</h4>
+
+            <!-- Contenedores para mensajes de éxito y error -->
+            <div id="formSuccessMessage" style="display: none; background-color: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin: 10px 0;">
+                <i class="fas fa-check-circle"></i> <span id="successMessageText"></span>
+            </div>
+            <div id="formGeneralError" style="display: none; background-color: #f8d7da; color: #721c24; padding: 10px; border-radius: 5px; margin: 10px 0;">
+                <i class="fas fa-exclamation-circle"></i> <span id="generalErrorText"></span>
+            </div>
+
+            <!-- Campos del formulario -->
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="nombre_paciente">Nombre</label>
+                    <input type="text" id="nombre_paciente" name="nombre_paciente" required>
+                </div>
+                <div class="form-group">
+                    <label for="apellido_paciente">Apellido</label>
+                    <input type="text" id="apellido_paciente" name="apellido_paciente" required>
+                </div>
+                <div class="form-group">
+                    <label for="cedula_paciente">Cédula</label>
+                    <input type="text" id="cedula_paciente" name="cedula_paciente" required>
+                </div>
+                <div class="form-group">
+                    <label for="edad">Edad</label>
+                    <input type="number" id="edad" name="edad" required>
+                </div>
+                <div class="form-group">
+                    <label for="genero">Género</label>
+                    <select id="genero" name="genero" required>
+                        <option value="M">Masculino</option>
+                        <option value="F">Femenino</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="telefono_paciente">Teléfono</label>
+                    <input type="text" id="telefono_paciente" name="telefono_paciente" required>
+                </div>
+                <div class="form-group">
+                    <label for="correo_paciente">Correo</label>
+                    <input type="email" id="correo_paciente" name="correo_paciente">
+                </div>
+            </div>
+        <h4><i class="fas fa-heartbeat"></i> Historial Médico</h4>
+        <div class="form-grid">
+        
+             <!-- Fila 1 -->
+            <div class="form-group">
+                <label for="diabetes">Diabetes</label>
+                <select id="diabetes_paciente" name="diabetes_paciente">
+                    <option value="No">No</option>
+                    <option value="Sí">Sí</option>
+                </select>
+            </div>
+             <div class="form-group">
+                <label for="fumador">Fumador</label>
+                <select id="fumador_paciente" name="fumador_paciente">
+                    <option value="No fuma">No fuma</option>
+                    <option value="Menos de 10">Menos de 10/día</option>
+                    <option value="Más de 10">Más de 10/día</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="alergias">Alergias (opcional)</label>
+                <input type="text" id="alergias_paciente" name="alergias_paciente" placeholder="Ej: Penicilina, polen...">
+            </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Registrar Paciente</button>
+        </div>
+    </form>
+</section>
+
+<section class="content-panel" id="search-radiography">
+    <div class="panel-header">
+        <h3><i class="fas fa-search"></i> Buscar Radiografías</h3>
+        <div class="panel-actions"></div>
+    </div>
+
+    <div class="panel-body">
+        <div class="diagnosis-steps">
+            <div class="step active" id="searchStep1">
+                <div class="step-header">
+                    <span class="step-number">1</span>
+                    <h4>Seleccionar Paciente</h4>
+                </div>
+                <div class="step-content">
+                    <div class="patient-selector">
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="radiographyPatientSearch" placeholder="Buscar paciente..." oninput="buscarPacientesRadiografias()">
+                        </div>
+
+                        <div class="patient-list" id="radiographyPatientList">
+                            <div class="loading-state">
+                                <i class="fas fa-spinner fa-spin"></i>
+                                <span>Cargando lista de pacientes...</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="step-actions">
+                        <button class="btn btn-next" data-next="searchStep2" disabled id="searchStep1NextBtn">
+                            Siguiente <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step" id="searchStep2">
+                <div class="step-header">
+                    <span class="step-number">2</span>
+                    <h4>Lista de Radiografías</h4>
+                </div>
+                <div class="step-content">
+                    <div class="radiography-list" id="radiographyList">
+                        <div class="loading-state">
+                            <i class="fas fa-spinner fa-spin"></i>
+                            <span>Cargando radiografías...</span>
+                        </div>
+                    </div>
+                    <div class="step-actions">
+                        <button class="btn btn-prev" data-prev="searchStep1">
+                            <i class="fas fa-arrow-left"></i> Anterior
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+                <section class="content-panel" id="diagnosis">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-diagnosis"></i> Diagnóstico Periodontal por Imagen</h3>
+                        <div class="panel-actions">
+                            
+                        </div>
+                    </div>
+
+                    <div class="panel-body">
+                        <div class="diagnosis-steps">
+                            <div class="step active" id="step1">
+                                <div class="step-header">
+                                    <span class="step-number">1</span>
+                                    <h4>Seleccionar Paciente</h4>
+                                </div>
+                                <div class="step-content">
+                                    <div class="patient-selector">
+                                        <div class="search-box">
+    <i class="fas fa-search"></i>
+    <input type="text" id="patientSearch" placeholder="Buscar paciente..." oninput="buscarPacientes()">
+</div>
+
+<div class="patient-list" id="patientList">
+    <div class="loading-state">
+        <i class="fas fa-spinner fa-spin"></i>
+        <span>Cargando lista de pacientes...</span>
+    </div>
+</div>
+                                    </div>
+                                    <div class="step-actions">
+                                        <button class="btn btn-next" data-next="step2" disabled id="step1NextBtn">
+                                            Siguiente <i class="fas fa-arrow-right"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="step" id="step2">
+                                <div class="step-header">
+                                    <span class="step-number">2</span>
+                                    <h4>Cargar Imágenes Periodontales</h4>
+                                </div>
+                                <div class="step-content">
+                                    <div class="step-content">
+                                        
+                                    <form id="uploadForm" action="guardar_radiografia.php" method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="id_paciente" id="hiddenPatientId">
+    <div class="image-upload-section">
+        <div class="upload-area" id="uploadArea">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <p>Arrastra y suelta imágenes aquí o haz clic para seleccionar</p>
+            <input type="file" id="imageUpload" name="file[]" accept="image/*" multiple class="form-control-dilzzz">
+            <button type="button" class="btn btn-secondary" id="selectImagesBtn">
+                <i class="fas fa-folder-open"></i> Seleccionar Imágenes
+            </button>
+        </div>
+    </div>
+    <div id="errorMessage" style="color: red; display: none;">Por favor, selecciona un archivo antes de continuar.</div>
+    <div class="step-actions">
+        <button type="button" class="btn btn-prev" data-prev="step1">
+            <i class="fas fa-arrow-left"></i> Anterior
+        </button>
+        <button type="submit" class="btn btn-next" id="step2NextBtn">
+            Cargar y Analizar <i class="fas fa-arrow-right"></i>
+        </button>
+    </div>
+</form>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const uploadForm = document.getElementById('uploadForm');
+        const imageUploadInput = document.getElementById('imageUpload');
+        const errorMessage = document.getElementById('errorMessage');
+
+        uploadForm.addEventListener('submit', function (event) {
+            if (!imageUploadInput.files || imageUploadInput.files.length === 0) {
+                event.preventDefault();
+                errorMessage.style.display = 'block';
+            } else {
+                errorMessage.style.display = 'none';
+            }
+        });
+
+        const selectImagesBtn = document.getElementById('selectImagesBtn');
+        if (selectImagesBtn) {
+            selectImagesBtn.addEventListener('click', function () {
+                imageUploadInput.click();
+            });
+        }
+    });
+</script>
+                                        
+                                        <div id="imagePreviewArea" class="preview-grid"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                             <div class="step" id="step3">
+                                <div class="step-header">
+                                    <span class="step-number">3</span>
+                                    <h4>Resultados del Análisis</h4>
+                                </div>
+                                <div class="step-content">
+                                    <div class="analysis-result" id="analysisResult">
+                                        <p>Cargando resultados del análisis...</p>
+                                        </div>
+
+                                    <div class="step-actions">
+                                        <button class="btn btn-prev" data-prev="step2"><i class="fas fa-arrow-left"></i> Anterior</button>
+                                        <button class="btn btn-primary" id="saveAnalysisBtn">
+                                            <i class="fas fa-file-medical"></i> Guardar Análisis
+                                        </button>
+                                        <button class="btn btn-secondary" id="printAnalysisBtn">
+                                            <i class="fas fa-print"></i> Imprimir Reporte
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="content-panel" id="history">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-history"></i> Historial Clínico</h3>
+                    </div>
+                    <div class="panel-body">
+                         <p>Contenido del historial clínico. Deberás implementar la lógica PHP para cargar los datos aquí.</p>
+                    </div>
+                </section>
+
+                <section class="content-panel" id="statistics">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-chart-pie"></i> Estadísticas</h3>
+                    </div>
+                    <div class="panel-body">
+                         <p>Contenido de estadísticas. Deberás implementar la lógica PHP para cargar los datos aquí.</p>
+                    </div>
+                </section>
+
+                 <section class="content-panel" id="settings">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-cog"></i> Ajustes</h3>
+                    </div>
+                     <div class="panel-body">
+                         <p>Contenido de ajustes.</p>
+                    </div>
+                </section>
+
+                <section class="content-panel" id="users">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-users-cog"></i> Usuarios</h3>
+                    </div>
+                     <div class="panel-body">
+                         <p>Contenido de gestión de usuarios.</p>
+                    </div>
+                </section>
+
+                <section class="content-panel" id="help">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-question-circle"></i> Ayuda</h3>
+                    </div>
+                     <div class="panel-body">
+                         <p>Contenido de ayuda y documentación.</p>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <aside class="model-panel">
+            <div class="panel-header">
+                <h3><i class="fas fa-robot"></i> Asistente de IA</h3>
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Desconectado</span> 
+                </div>
+            </div>
+
+            <div class="panel-body">
+                <div class="model-info">
+                    <div class="info-item">
+                        <span class="info-label">Modelo:</span>
+                        <span class="info-value">PerioScan v2.1</span> 
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Precisión:</span>
+                        <span class="info-value">92.4%</span> 
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Última actualización:</span>
+                        <span class="info-value">15/06/2023</span> 
+                    </div>
+                </div>
+
+                <div class="model-controls">
+                    <button class="btn btn-icon" title="Reentrenar modelo" id="retrainModelBtn">
+                        <i class="fas fa-brain"></i>
+                    </button>
+                    <button class="btn btn-icon" title="Ver métricas" id="viewMetricsBtn">
+                        <i class="fas fa-chart-bar"></i>
+                    </button>
+                    <button class="btn btn-icon" title="Documentación" id="docsBtn">
+                        <i class="fas fa-book"></i>
+                    </button>
+                </div>
+
+                 
+                <div class="model-activity" id="modelActivity" style="display: none;">
+                    <div class="activity-indicator">
+                        <div class="loading-spinner"></div>
+                        <span>Analizando datos...</span>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+    <button class="action-btn" id="quickDiagnosisBtn">
+        <i class="fas fa-bolt"></i>
+        <span>Diagnóstico Rápido</span>
+    </button>
+    <button class="action-btn" id="compareHistoryBtn">
+        <i class="fas fa-history"></i>
+        <span>Comparar Historial</span>
+    </button>
+</div>
+
+<!-- Contenedor del chatbot -->
+<div class="chatbot-container" id="chatbotContainer">
+    <div class="chatbot-header">
+        <h4>Chatbot</h4>
+        <button class="chatbot-minimize-btn" id="chatbotMinimizeBtn">-</button>
+    </div>
+    <div class="chatbot-body" id="chatbotBody">
+        <div class="chatbot-messages" id="chatbotMessages">
+            <!-- Aquí se mostrarán los mensajes -->
+        </div>
+        <div class="chatbot-input">
+            <input type="text" id="chatbotInput" placeholder="Escribe tu pregunta..." />
+            <button id="chatbotSendBtn"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+</div>
+
+                <div class="model-history">
+                    <h4><i class="fas fa-history"></i> Historial Reciente</h4>
+                    
+                    <div class="history-list" id="modelHistoryList">
+                        <div class="history-item">
+                            <div class="history-date">Hoy, 10:45 AM</div>
+                            <div class="history-diagnosis moderate">Periodontitis moderada</div>
+                            <div class="history-confidence">87%</div>
+                        </div>
+                        <div class="history-item">
+                            <div class="history-date">Ayer, 15:20</div>
+                            <div class="history-diagnosis mild">Periodontitis leve</div>
+                            <div class="history-confidence">91%</div>
+                        </div>
+                        <div class="history-item">
+                            <div class="history-date">Ayer, 11:10</div>
+                            <div class="history-diagnosis healthy">Sin periodontitis</div>
+                            <div class="history-confidence">95%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // Función para mostrar mensajes flash genéricos (llamada desde JS después de una respuesta PHP)
+        function showFlashMessage(message, category = 'info', duration = 5000) {
+            const container = document.getElementById('flashMessagesContainer');
+            if (!container) return;
+
+            // Crear el elemento del mensaje
+            const alertDiv = document.createElement('div');
+            alertDiv.classList.add('alert', `alert-${category}`, 'alert-dismissible');
+            // Generar un ID único si es necesario, o usar uno fijo si solo se muestra uno a la vez
+            const alertId = `flash-msg-${Date.now()}`;
+            alertDiv.id = alertId;
+
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="close" onclick="closeAlert('${alertId}')">&times;</button>
+            `;
+
+            container.appendChild(alertDiv);
+
+            // Ocultar automáticamente después de 'duration' milisegundos
+            setTimeout(() => {
+                closeAlert(alertId);
+            }, duration);
+        }
+
+        // Función para cerrar un mensaje flash específico
+        function closeAlert(alertId) {
+            const alert = document.getElementById(alertId);
+            if (alert) {
+                alert.classList.add('hide');
+                // Eliminar el elemento después de la transición
+                alert.addEventListener('transitionend', () => alert.remove());
+            }
+        }
+
+        // --- Lógica para el formulario de Nuevo Paciente ---
+        document.addEventListener('DOMContentLoaded', function () {
+    const patientForm = document.getElementById('patientForm');
+    const formSuccessMessage = document.getElementById('formSuccessMessage');
+    const formGeneralError = document.getElementById('formGeneralError');
+    const successMessageText = document.getElementById('successMessageText');
+    const generalErrorText = document.getElementById('generalErrorText');
+
+    // Manejar el envío del formulario
+    patientForm.addEventListener('submit', async function (event) {
+        event.preventDefault(); // Evita el envío tradicional del formulario que recarga la página
+
+        // Ocultar mensajes anteriores
+        formSuccessMessage.style.display = 'none';
+        formGeneralError.style.display = 'none';
+
+        const formData = new FormData(patientForm);
+
+        try {
+            const response = await fetch(patientForm.action, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json(); // Espera una respuesta JSON del PHP
+
+            if (result.success) {
+                // Mostrar mensaje de éxito
+                successMessageText.textContent = result.message;
+                formSuccessMessage.style.display = 'block';
+
+                // Limpiar el formulario
+                patientForm.reset();
+            } else {
+                // Mostrar errores específicos o generales
+                generalErrorText.textContent = result.message || 'Error al guardar el paciente.';
+                formGeneralError.style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Error en el envío del formulario:', error);
+            generalErrorText.textContent = 'Ocurrió un error de comunicación con el servidor.';
+            formGeneralError.style.display = 'block';
+        }
+    });
+});
+
+
+        // --- Lógica para el panel de Diagnóstico (Paso 1: Seleccionar Paciente) ---
+
+        // Función para cargar pacientes desde el backend PHP
+// Función para cargar pacientes desde el backend PHP
+async function cargarPacientes(busqueda = '') {
+    const patientList = document.getElementById('patientList');
+    const step1NextBtn = document.getElementById('step1NextBtn');
+
+    // Deshabilitar el botón "Siguiente" hasta que se seleccione un paciente
+    if (step1NextBtn) step1NextBtn.disabled = true;
+
+    try {
+        // Mostrar estado de carga
+        patientList.innerHTML = `
+            <div class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <span>Cargando pacientes...</span>
+            </div>
+        `;
+
+        // Realizar la solicitud al backend PHP
+        const response = await fetch(`get_pacientes.php?search=${encodeURIComponent(busqueda)}`);
+        const data = await response.json(); // Espera una respuesta JSON del backend
+
+        // Verificar si la solicitud fue exitosa
+        if (!data.success) throw new Error(data.message || 'Error al obtener los datos');
+
+        // Limpiar la lista de pacientes
+        patientList.innerHTML = '';
+
+        // Si no se encuentran pacientes
+        if (data.pacientes.length === 0) {
+            patientList.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-user-slash"></i>
+                    <p>No se encontraron pacientes</p>
+                    ${busqueda ? `<small>Para: "${busqueda}"</small>` : ''}
+                </div>
+            `;
+            return;
+        }
+
+        // Mostrar la lista de pacientes
+        data.pacientes.forEach(paciente => {
+            const patientItem = document.createElement('div');
+            patientItem.className = 'patient-item';
+            patientItem.dataset.patientId = paciente.id;
+
+            patientItem.innerHTML = `
+                <div class="patient-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="patient-info">
+                    <h5>${paciente.nombre} ${paciente.apellido}</h5>
+                    <p>Cedula:${paciente.cedula} || Edad:${paciente.edad}</p>
+                </div>
+            `;
+
+            // Evento para seleccionar un paciente
+            patientItem.addEventListener('click', function () {
+                document.querySelectorAll('.patient-item').forEach(item => {
+                    item.classList.remove('selected');
+                });
+                this.classList.add('selected');
+                if (step1NextBtn) step1NextBtn.disabled = false;
+
+                // Guardar el paciente seleccionado para el siguiente paso
+                sessionStorage.setItem('selectedPatient', JSON.stringify(paciente));
+
+                // Asignar el ID al campo oculto del formulario de carga de imágenes
+                const hiddenPatientId = document.getElementById('hiddenPatientId');
+                if (hiddenPatientId) hiddenPatientId.value = paciente.id;
+            });
+
+            patientList.appendChild(patientItem);
+        });
+
+        // Mostrar estado de sincronización
+        const syncStatus = document.createElement('div');
+        syncStatus.className = 'sync-status';
+        syncStatus.innerHTML = `
+            <small>
+                <i class="fas fa-check-circle"></i>
+                Sincronizado: ${new Date().toLocaleTimeString()}
+            </small>
+        `;
+        patientList.appendChild(syncStatus);
+
+    } catch (error) {
+        console.error('Error al obtener pacientes:', error);
+
+        // Mostrar mensaje de error
+        patientList.innerHTML = `
+            <div class="error-state">
+                <i class="fas fa-exclamation-triangle"></i>
+                <p>Error al cargar pacientes</p>
+                <small>${error.message}</small>
+                <button class="btn-retry" onclick="cargarPacientes('${busqueda}')">
+                    <i class="fas fa-sync-alt"></i> Reintentar
+                </button>
+            </div>
+        `;
+    }
+}
+
+// Función para búsqueda en tiempo real
+function buscarPacientes() {
+    const searchTerm = document.getElementById('patientSearch').value;
+    cargarPacientes(searchTerm);
+}
+
+// Llamar a cargarPacientes al cargar la página
+document.addEventListener('DOMContentLoaded', function () {
+    cargarPacientes();
+
+    // Configurar el input de búsqueda para que cargue pacientes en tiempo real
+    const patientSearchInput = document.getElementById('patientSearch');
+    if (patientSearchInput) {
+        patientSearchInput.addEventListener('input', buscarPacientes);
+    }
+});
+
+        // Función para búsqueda en tiempo real
+        function buscarPacientes() {
+            const searchTerm = document.getElementById('patientSearch').value;
+            cargarPacientes(searchTerm);
+        }
+
+        // Cargar pacientes al cargar el panel de diagnóstico (o al cargar la página inicialmente si ese es el panel por defecto)
+        document.addEventListener('DOMContentLoaded', function() {
+             // Puedes llamar a cargarPacientes() aquí si el panel de diagnóstico es el inicial,
+             // o llamarla cuando se activa el panel de diagnóstico.
+             // Por ahora, la llamamos al cargar la página para llenar el dashboard count.
+             updateTotalPacientesCount(); // Carga el contador inicial
+
+             // Configurar el input de búsqueda para que cargue pacientes en el panel de diagnóstico
+             const patientSearchInput = document.getElementById('patientSearch');
+             if(patientSearchInput) {
+                 patientSearchInput.addEventListener('input', function() {
+                     buscarPacientes();
+                 });
+             }
+
+             // Si el panel de diagnóstico es el que se muestra al inicio, carga la lista:
+             if (document.getElementById('diagnosis').classList.contains('active')) {
+                  cargarPacientes();
+             }
+        });
+
+        // Función para actualizar el contador de pacientes en el dashboard
+        async function updateTotalPacientesCount() {
+             const totalPacientesElement = document.getElementById('totalPacientesCount');
+             if (!totalPacientesElement) return;
+
+             try {
+                 // La URL ahora apunta a un archivo PHP que solo devuelve el conteo
+                 const response = await fetch('get_total_pacientes.php'); // Debes crear este archivo PHP
+                 const data = await response.json();
+
+                 if (data.success) {
+                     totalPacientesElement.textContent = data.total_pacientes;
+                 } else {
+                     totalPacientesElement.textContent = 'Error';
+                     console.error('Error al obtener el total de pacientes:', data.message);
+                 }
+             } catch (error) {
+                 totalPacientesElement.textContent = 'Error';
+                 console.error('Error de comunicación al obtener total de pacientes:', error);
+             }
+        }
+
+
+        // --- Lógica para el panel de Diagnóstico (Paso 2: Cargar Imágenes) ---
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadForm = document.getElementById('uploadForm');
+            const imageUploadInput = document.getElementById('imageUpload');
+            const selectImagesBtn = document.getElementById('selectImagesBtn');
+            const uploadArea = document.getElementById('uploadArea');
+            const imagePreviewArea = document.getElementById('imagePreviewArea');
+            const step2NextBtn = document.getElementById('step2NextBtn');
+
+
+             // Simular clic en el input file al hacer clic en el botón
+            if (selectImagesBtn && imageUploadInput) {
+                selectImagesBtn.addEventListener('click', function() {
+                    imageUploadInput.click();
+                });
+            }
+
+            // Manejar arrastrar y soltar (Drag and Drop)
+            if (uploadArea) {
+                uploadArea.addEventListener('dragover', (event) => {
+                    event.preventDefault();
+                    uploadArea.classList.add('drag-over');
+                });
+
+                uploadArea.addEventListener('dragleave', () => {
+                    uploadArea.classList.remove('drag-over');
+                });
+
+                uploadArea.addEventListener('drop', (event) => {
+                    event.preventDefault();
+                    uploadArea.classList.remove('drag-over');
+                    const files = event.dataTransfer.files;
+                    if (files.length > 0) {
+                        imageUploadInput.files = files; // Asigna los archivos al input
+                        handleFiles(files);
+                    }
+                });
+            }
+
+
+            // Manejar la selección de archivos (cuando cambia el input file)
+            if (imageUploadInput) {
+                imageUploadInput.addEventListener('change', function(event) {
+                    handleFiles(event.target.files);
+                });
+            }
+
+
+            // Función para previsualizar los archivos seleccionados
+            function handleFiles(files) {
+                imagePreviewArea.innerHTML = ''; // Limpiar previsualizaciones anteriores
+                step2NextBtn.disabled = files.length === 0; // Deshabilitar/habilitar botón Siguiente
+
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    if (!file.type.startsWith('image/')) {
+                        continue; // Saltar si no es una imagen
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = document.createElement('img');
+                        img.classList.add('preview-image');
+                        img.src = e.target.result;
+                        imagePreviewArea.appendChild(img);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            }
+
+            //Funcion que sube la radiografia 
+            if (uploadForm) {
+    uploadForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+
+        const patientId = document.getElementById('hiddenPatientId').value;
+        const imageFiles = document.getElementById('imageUpload').files;
+
+        if (!patientId) {
+            showFlashMessage('Por favor, selecciona un paciente en el Paso 1.', 'error');
+            return;
+        }
+        if (imageFiles.length === 0) {
+            showFlashMessage('Por favor, selecciona al menos una imagen.', 'error');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('id_paciente', patientId);
+        for (let i = 0; i < imageFiles.length; i++) {
+            formData.append('file[]', imageFiles[i]);
+        }
+
+        // Mostrar indicador de carga
+        const modelActivity = document.getElementById('modelActivity');
+        if(modelActivity) modelActivity.style.display = 'block';
+        const step2NextBtn = document.getElementById('step2NextBtn');
+        if(step2NextBtn) step2NextBtn.disabled = true;
+
+        try {
+            const response = await fetch('guardar_radiografia.php', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            // Ocultar indicador de carga
+            if(modelActivity) modelActivity.style.display = 'none';
+            if(step2NextBtn) step2NextBtn.disabled = false;
+
+            if (result.success) {
+                showFlashMessage(result.message, 'success');
+                
+                // Limpiar el formulario
+                imageUploadInput.value = '';
+                imagePreviewArea.innerHTML = '';
+                
+                // Cambiar al paso 3
+                const step3 = document.getElementById('step3');
+                if(step3) {
+                    document.querySelectorAll('.step').forEach(step => {
+                        step.classList.remove('active');
+                    });
+                    step3.classList.add('active');
+                }
+                
+                // Mostrar resultados si existen
+                if (result.diagnosis_results) {
+                    displayDiagnosisResults(result.diagnosis_results);
+                } else {
+                    document.getElementById('analysisResult').innerHTML = 
+                        '<p>Imágenes cargadas correctamente. El análisis puede tardar unos minutos.</p>';
+                }
+            } else {
+                showFlashMessage(result.message || 'Error al cargar la radiografía.', 'error');
+                console.error('Error del backend:', result.error);
+            }
+        } catch (error) {
+            console.error('Error en el envío:', error);
+            if(modelActivity) modelActivity.style.display = 'none';
+            if(step2NextBtn) step2NextBtn.disabled = false;
+            showFlashMessage('Error de comunicación con el servidor.', 'error');
+        }
+    });
+}
+        });
+
+        // --- Lógica para el panel de Diagnóstico (Paso 3: Resultados del Análisis) ---
+
+         // Esta función mostraría los resultados recibidos del backend PHP en el HTML
+        function displayDiagnosisResults(results) {
+            const analysisResultDiv = document.getElementById('analysisResult');
+            if (!analysisResultDiv || !results) return;
+
+             // Limpiar contenido anterior
+             analysisResultDiv.innerHTML = '';
+
+            // Construir el HTML con los resultados (esto es un ejemplo, ajusta según la estructura de 'results')
+            let severityClass = 'info'; // Clase por defecto
+            if (results.confidence > 0.8) severityClass = 'success';
+            else if (results.confidence > 0.6) severityClass = 'moderate';
+            else severityClass = 'severe'; // O 'danger', ajusta tus clases CSS
+
+
+            analysisResultDiv.innerHTML = `
+                <div class="result-header">
+                    <div class="result-severity" id="resultSeverity" class="${severityClass}">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <span id="diagnosisText">${results.diagnosis} (${Math.round(results.confidence * 100)}%)</span>
+                    </div>
+                    <div class="result-confidence">
+                        <span id="confidenceText">Confianza del modelo: ${Math.round(results.confidence * 100)}%</span>
+                    </div>
+                </div>
+                <div class="result-details">
+                     <div class="detail-card">
+                        <h5><i class="fas fa-chart-pie"></i> Probabilidades de Diagnóstico</h5>
+                        <div class="probability-chart">
+                            {# Deberías generar estos items dinámicamente si tu backend PHP devuelve probabilidades #}
+                            {# Ejemplo simple:
+                            <div class="probability-item">
+                                <span class="probability-label">${prob.label}</span>
+                                <div class="probability-bar-container">
+                                    <div class="probability-bar ${prob.class}" style="width: ${prob.percentage}%"></div>
+                                    <span class="probability-value">${prob.percentage}%</span>
+                                </div>
+                            </div>
+                            #}
+                            <p>Implementar carga dinámica de probabilidades desde el backend.</p>
+                        </div>
+                    </div>
+                     <div class="detail-card">
+                        <h5><i class="fas fa-image"></i> Análisis Visual</h5>
+                        <div class="image-analysis-container">
+                             {# Las imágenes analizadas deben ser generadas por el backend PHP #}
+                             <p>Implementar visualización de imágenes analizadas.</p>
+                        </div>
+                    </div>
+                     <div class="detail-card">
+                        <h5><i class="fas fa-search-plus"></i> Hallazgos Principales</h5>
+                         {# Los hallazgos deben venir del backend PHP #}
+                        <ul>
+                             <li>Hallazgos principales aquí...</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+            // Puedes añadir más lógica aquí para llenar dinámicamente los detalles si el backend PHP proporciona esos datos.
+        }
+
+
+        // --- Lógica de Navegación entre Paneles ---
+        document.addEventListener('DOMContentLoaded', function () {
+            const menuButtons = document.querySelectorAll('.app-menu .menu-btn');
+            const contentPanels = document.querySelectorAll('.content-area .content-panel');
+            const pageTitle = document.getElementById('pageTitle');
+             const quickActionButtons = document.querySelectorAll('.quick-actions .action-btn');
+
+
+            // Función para activar un panel específico
+function activatePanel(panelId) {
+    contentPanels.forEach(panel => {
+        panel.classList.remove('active');
+    });
+    const activePanel = document.getElementById(panelId);
+    if (activePanel) {
+        activePanel.classList.add('active');
+        // Actualizar título de la página
+        const panelHeader = activePanel.querySelector('.panel-header h3');
+        if (panelHeader) {
+            pageTitle.textContent = panelHeader.textContent.replace(/\s*<i[^>]*>.*?<\/i>\s*/g, '').trim(); // Elimina íconos del título
+        } else {
+            // Títulos por defecto si no hay h3 en el panel
+            const defaultTitles = {
+                'dashboard': 'Panel Principal',
+                'history': 'Historial Clínico',
+                'statistics': 'Estadísticas',
+                'settings': 'Ajustes',
+                'users': 'Usuarios',
+                'help': 'Ayuda',
+                'new-patient': 'Nuevo Paciente',
+                'diagnosis': 'Diagnóstico Periodontal'
+            };
+  

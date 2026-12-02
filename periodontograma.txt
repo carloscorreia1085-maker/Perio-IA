@@ -1,0 +1,701 @@
+
+    <style>
+        /* --- Estilos Generales --- */
+        :root {
+            --color-sangrado: #E53935;
+            --color-sondaje: #1E88E5;
+            --color-margen: #43A047;
+            --color-placa: #FDD835;
+            --color-implante: #78909C;
+            --pronostico-bueno: #4CAF50;
+            --pronostico-regular: #FFC107;
+            --pronostico-pobre: #F44336;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            margin: 0;
+            background-color: #f4f7f6;
+            color: #333;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- Panel de Controles (Izquierda) --- */
+        #control-panel {
+            width: 350px;
+            padding: 20px;
+            background-color: #fff;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            border-right: 1px solid #e0e0e0;
+        }
+
+        #control-panel h2 {
+            text-align: center;
+            margin-top: 0;
+            color: #00796B;
+        }
+
+        .cuadrante-selector {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+
+        .cuadrante-selector button {
+            padding: 10px 15px;
+            border: 1px solid #ccc;
+            background-color: #f9f9f9;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .cuadrante-selector button.active {
+            background-color: #00796B;
+            color: white;
+            border-color: #00796B;
+        }
+
+        .diente-form { display: none; }
+        .diente-form.active { display: block; }
+
+        .form-section {
+            margin-bottom: 15px;
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .form-section h4 {
+            margin: 0 0 10px 0;
+            font-size: 1em;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            align-items: center;
+        }
+
+        .form-grid-full {
+            grid-column: 1 / -1;
+        }
+
+        .form-grid label {
+            font-weight: 500;
+            font-size: 0.9em;
+        }
+        
+        .form-grid input[type="number"],
+        .form-grid select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        /* --- Visualización (Derecha) --- */
+        #odontograma-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #odontograma {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            gap: 5px;
+            width: 100%;
+            max-width: 1200px;
+        }
+        
+        .diente-container {
+            position: relative;
+            text-align: center;
+        }
+
+        .diente-label {
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .diente-svg {
+            width: 100%;
+            height: auto;
+            overflow: visible;
+            transition: all 0.3s ease;
+        }
+
+        /* Clases de estado SVG */
+        .implante-icon { fill: var(--color-implante); }
+        .sangrado-dot { fill: var(--color-sangrado); opacity: 0; }
+        .sangrado-activo { opacity: 1; animation: pulse 1.5s infinite; }
+        .placa-dot { fill: var(--color-placa); opacity: 0; }
+        .placa-activa { opacity: 1; }
+        .margen-linea { stroke: var(--color-margen); stroke-width: 1.5; fill: none; }
+        .sondaje-linea { stroke: var(--color-sondaje); stroke-width: 1.5; fill: none; }
+        .bolsa-area { fill: var(--color-sondaje); opacity: 0.2; }
+        .furca-triangulo { stroke: black; stroke-width: 1; opacity: 0; }
+        .furca-grado-I { fill: none; opacity: 1; }
+        .furca-grado-II { fill: #888; opacity: 1; }
+        .furca-grado-III { fill: #000; opacity: 1; }
+
+        /* Movilidad (indicador debajo del SVG) */
+        .movilidad-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin: 4px auto 0;
+            background-color: #ccc;
+            transition: background-color 0.3s;
+        }
+        .movilidad-grado-0 { background-color: transparent; }
+        .movilidad-grado-1 { background-color: #4CAF50; }
+        .movilidad-grado-2 { background-color: #FFC107; }
+        .movilidad-grado-3 { background-color: #F44336; }
+        
+        @keyframes pulse {
+            0% { opacity: 0.8; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 0.8; transform: scale(1); }
+        }
+    </style>
+
+
+    <div id="control-panel">
+        <h2>Control Periodontal</h2>
+        <div class="cuadrante-selector">
+            <button class="active" data-cuadrante="1">Cuadrante 1</button>
+            <button data-cuadrante="2">Cuadrante 2</button>
+            <button data-cuadrante="3">Cuadrante 3</button>
+            <button data-cuadrante="4">Cuadrante 4</button>
+        </div>
+        <div id="forms-container">
+            </div>
+    </div>
+
+    <div id="odontograma-container">
+        <div id="odontograma">
+             </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        // --- DEFINICIÓN DE DIENTES ---
+        const dientesCuadrantes = {
+            '1': [18, 17, 16, 15, 14, 13, 12, 11],
+            '2': [21, 22, 23, 24, 25, 26, 27, 28],
+            '3': [38, 37, 36, 35, 34, 33, 32, 31],
+            '4': [41, 42, 43, 44, 45, 46, 47, 48]
+        };
+
+        // --- SISTEMA DE GESTIÓN DE ESTADOS ---
+        const periodontalState = {};
+
+        function inicializarEstado() {
+            const todosLosDientes = [].concat(...Object.values(dientesCuadrantes));
+            todosLosDientes.forEach(id => {
+                periodontalState[id] = {
+                    implante: false,
+                    movilidad: 0,
+                    pronostico: 'Bueno',
+                    furca: 0,
+                    sangradoSupuracion: { V: [false, false, false], L: [false, false, false] },
+                    placa: { V: [false, false, false], L: [false, false, false] },
+                    anchuraEncia: 2,
+                    margenGingival: 0,
+                    sondaje: { V: [2, 2, 2], L: [2, 2, 2] } // [Mesial, Central, Distal]
+                };
+            });
+        }
+        
+        // --- GENERACIÓN DINÁMICA DE LA INTERFAZ ---
+        const formsContainer = document.getElementById('forms-container');
+        const odontogramaContainer = document.getElementById('odontograma');
+
+        function generarUI() {
+            // Generar cuadrante superior
+            dientesCuadrantes['1'].forEach(id => odontogramaContainer.appendChild(crearContenedorDiente(id)));
+            dientesCuadrantes['2'].forEach(id => odontogramaContainer.appendChild(crearContenedorDiente(id)));
+            
+            // Espacio inter-arcada
+            const spacer1 = document.createElement('div');
+            spacer1.style.gridColumn = '1 / -1';
+            spacer1.style.height = '30px';
+            odontogramaContainer.appendChild(spacer1);
+            
+            // Generar cuadrante inferior
+            dientesCuadrantes['3'].forEach(id => odontogramaContainer.appendChild(crearContenedorDiente(id)));
+            dientesCuadrantes['4'].forEach(id => odontogramaContainer.appendChild(crearContenedorDiente(id)));
+            
+            // Generar formularios
+            Object.values(dientesCuadrantes).flat().forEach(id => {
+                formsContainer.appendChild(crearFormularioDiente(id));
+            });
+            
+            // Activar primer cuadrante
+            seleccionarCuadrante('1');
+        }
+
+        function crearFormularioDiente(id) {
+            const cuadrante = Object.keys(dientesCuadrantes).find(c => dientesCuadrantes[c].includes(id));
+            const form = document.createElement('div');
+            form.className = `diente-form cuadrante-${cuadrante}`;
+            form.id = `form-${id}`;
+            
+            form.innerHTML = `
+                <h3>Diente #${id}</h3>
+                <div class="form-section">
+                    <h4>General</h4>
+                    <div class="form-grid">
+                        <label for="implante-${id}">Implante</label>
+                        <input type="checkbox" id="implante-${id}" data-param="implante">
+                        
+                        <label for="movilidad-${id}">Movilidad</label>
+                        <input type="number" id="movilidad-${id}" min="0" max="3" value="0" data-param="movilidad">
+                        
+                        <label for="pronostico-${id}">Pronóstico</label>
+                        <select id="pronostico-${id}" data-param="pronostico">
+                            <option>Bueno</option>
+                            <option>Regular</option>
+                            <option>Pobre</option>
+                        </select>
+                        
+                        <label for="furca-${id}">Furca (Grado)</label>
+                        <input type="number" id="furca-${id}" min="0" max="3" value="0" data-param="furca">
+                    </div>
+                </div>
+                
+                <div class="form-section">
+                    <h4>Mediciones (mm)</h4>
+                    <div class="form-grid">
+                        <label for="anchura-${id}">Anchura Encía</label>
+                        <input type="number" id="anchura-${id}" min="0" value="2" data-param="anchuraEncia">
+                        
+                        <label for="margen-${id}">Margen Gingival</label>
+                        <input type="number" id="margen-${id}" value="0" data-param="margenGingival">
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h4>Sondaje Vestibular (M-C-D)</h4>
+                    <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+                        <input type="number" id="sondaje-V-0-${id}" value="2" min="0" data-param="sondaje" data-pos="V-0">
+                        <input type="number" id="sondaje-V-1-${id}" value="2" min="0" data-param="sondaje" data-pos="V-1">
+                        <input type="number" id="sondaje-V-2-${id}" value="2" min="0" data-param="sondaje" data-pos="V-2">
+                    </div>
+                </div>
+                <div class="form-section">
+                    <h4>Sondaje Lingual/Palatino (M-C-D)</h4>
+                    <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+                        <input type="number" id="sondaje-L-0-${id}" value="2" min="0" data-param="sondaje" data-pos="L-0">
+                        <input type="number" id="sondaje-L-1-${id}" value="2" min="0" data-param="sondaje" data-pos="L-1">
+                        <input type="number" id="sondaje-L-2-${id}" value="2" min="0" data-param="sondaje" data-pos="L-2">
+                    </div>
+                </div>
+            `;
+            
+            form.addEventListener('change', (e) => handleFormChange(e, id));
+            return form;
+        }
+
+        function crearContenedorDiente(id) {
+            const container = document.createElement('div');
+            container.className = 'diente-container';
+            container.id = `container-${id}`;
+            
+            const label = document.createElement('div');
+            label.className = 'diente-label';
+            label.textContent = id;
+            
+            const svg = generarSVG(id);
+            
+            const movilidad = document.createElement('div');
+            movilidad.className = 'movilidad-indicator movilidad-grado-0';
+            movilidad.id = `movilidad-indicator-${id}`;
+            
+            container.appendChild(label);
+            container.appendChild(svg);
+            container.appendChild(movilidad);
+
+            return container;
+        }
+
+        // --- LÓGICA DE ACTUALIZACIÓN ---
+        
+        function handleFormChange(event, id) {
+            const target = event.target;
+            const param = target.dataset.param;
+            let value;
+
+            if (target.type === 'checkbox') {
+                value = target.checked;
+            } else if (target.type === 'number') {
+                value = parseInt(target.value, 10);
+            } else {
+                value = target.value;
+            }
+            
+            // Actualizar estado
+            if (param === 'sondaje') {
+                const [cara, indice] = target.dataset.pos.split('-');
+                periodontalState[id].sondaje[cara][indice] = value;
+            } else {
+                periodontalState[id][param] = value;
+            }
+
+            // Actualizar la vista del diente
+            actualizarVistaDiente(id);
+        }
+
+        function actualizarVistaDiente(id) {
+            const state = periodontalState[id];
+            const svg = document.getElementById(`svg-${id}`);
+            if (!svg) return;
+            
+            // 1. Implante
+            const dientePath = svg.querySelector('.diente-path');
+            const implanteIcon = svg.querySelector('.implante-icon');
+            dientePath.style.display = state.implante ? 'none' : 'block';
+            implanteIcon.style.display = state.implante ? 'block' : 'none';
+
+            // 2. Movilidad
+            const movilidadIndicator = document.getElementById(`movilidad-indicator-${id}`);
+            movilidadIndicator.className = `movilidad-indicator movilidad-grado-${state.movilidad}`;
+            
+            // 3. Furca
+            const furcaTriangulo = svg.querySelector('.furca-triangulo');
+            furcaTriangulo.className.baseVal = `furca-triangulo furca-grado-${state.furca === 0 ? '' : state.furca === 1 ? 'I' : state.furca === 2 ? 'II' : 'III'}`;
+
+            // 4. Margen y Sondaje
+            actualizarLineasSondaje(id);
+        }
+
+        // --- LÓGICA DE DIBUJO SVG ---
+        const svgNS = "http://www.w3.org/2000/svg";
+        const sondajeCoords = {
+            'V': [{x:10, y:40}, {x:25, y:40}, {x:40, y:40}], // Vestibular
+            'L': [{x:10, y:60}, {x:25, y:60}, {x:40, y:60}]  // Lingual
+        };
+        const maxProfundidad = 15; // Máxima profundidad visible en mm
+
+        function generarSVG(id) {
+            const svg = document.createElementNS(svgNS, "svg");
+            svg.setAttribute('id', `svg-${id}`);
+            svg.setAttribute('class', 'diente-svg');
+            svg.setAttribute('viewBox', '0 0 50 100');
+
+            // --- Elementos Base (siempre presentes) ---
+            // Area de click para Sangrado/Placa
+            const sondajeYBase = 35; // Posición Y base para el sondaje
+            ['V', 'L'].forEach((cara, caraIndex) => {
+                [0, 1, 2].forEach((posIndex) => {
+                    const clickArea = document.createElementNS(svgNS, "rect");
+                    const yPos = cara === 'V' ? 0 : 75;
+                    clickArea.setAttribute('x', posIndex * 15);
+                    clickArea.setAttribute('y', yPos);
+                    clickArea.setAttribute('width', 15);
+                    clickArea.setAttribute('height', 25);
+                    clickArea.setAttribute('fill', 'transparent');
+                    clickArea.style.cursor = 'pointer';
+
+                    clickArea.onclick = (e) => {
+                        const isShift = e.shiftKey; // Shift para Placa
+                        const state = periodontalState[id];
+                        const param = isShift ? 'placa' : 'sangradoSupuracion';
+                        state[param][cara][posIndex] = !state[param][cara][posIndex];
+                        
+                        const dotClass = isShift ? `placa-dot-${cara}-${posIndex}` : `sangrado-dot-${cara}-${posIndex}`;
+                        const dot = svg.querySelector(`.${dotClass}`);
+                        dot.classList.toggle(isShift ? 'placa-activa' : 'sangrado-activo', state[param][cara][posIndex]);
+                    };
+                    svg.appendChild(clickArea);
+                });
+            });
+
+            // Indicadores de Sangrado (círculos rojos)
+            ['V', 'L'].forEach(cara => {
+                [0, 1, 2].forEach(index => {
+                    const dot = document.createElementNS(svgNS, 'circle');
+                    dot.setAttribute('class', `sangrado-dot sangrado-dot-${cara}-${index}`);
+                    dot.setAttribute('cx', 7 + index * 18);
+                    dot.setAttribute('cy', cara === 'V' ? 10 : 90);
+                    dot.setAttribute('r', 4);
+                    svg.appendChild(dot);
+                });
+            });
+
+            // Indicadores de Placa (círculos amarillos)
+             ['V', 'L'].forEach(cara => {
+                [0, 1, 2].forEach(index => {
+                    const dot = document.createElementNS(svgNS, 'circle');
+                    dot.setAttribute('class', `placa-dot placa-dot-${cara}-${index}`);
+                    dot.setAttribute('cx', 7 + index * 18);
+                    dot.setAttribute('cy', cara === 'V' ? 20 : 80);
+                    dot.setAttribute('r', 4);
+                    svg.appendChild(dot);
+                });
+            });
+            
+            // Diente y Raíz
+            const dientePath = document.createElementNS(svgNS, "path");
+            dientePath.setAttribute('class', 'diente-path');
+            dientePath.setAttribute('d', 'M10,40 C10,30 40,30 40,40 L40,60 C40,70 30,80 25,80 C20,80 10,70 10,60 Z');
+            dientePath.setAttribute('fill', '#fff');
+            dientePath.setAttribute('stroke', '#555');
+            dientePath.setAttribute('stroke-width', '1');
+            svg.appendChild(dientePath);
+
+            // Icono de Implante (oculto por defecto)
+            const implanteIcon = document.createElementNS(svgNS, 'path');
+            implanteIcon.setAttribute('class', 'implante-icon');
+            implanteIcon.setAttribute('d', 'M20,35 L30,35 L30,45 L35,45 L25,60 L15,45 L20,45 Z M20,62 L30,62 L30,72 L20,72Z');
+            implanteIcon.style.display = 'none';
+            svg.appendChild(implanteIcon);
+
+            // Furca (triángulo, oculto por defecto)
+            const furcaY = ([17, 16, 26, 27].includes(id)) ? 45 : 55; // Posición Y diferente para molares superiores/inferiores
+            const furcaTriangulo = document.createElementNS(svgNS, 'polygon');
+            furcaTriangulo.setAttribute('class', 'furca-triangulo');
+            furcaTriangulo.setAttribute('points', `25,${furcaY} 30,${furcaY+10} 20,${furcaY+10}`);
+            svg.appendChild(furcaTriangulo);
+
+            // Líneas y área de sondaje (se dibujarán después)
+            const bolsaVestibular = document.createElementNS(svgNS, 'polygon');
+            bolsaVestibular.setAttribute('id', `bolsa-V-${id}`);
+            bolsaVestibular.setAttribute('class', 'bolsa-area');
+            svg.appendChild(bolsaVestibular);
+
+            const bolsaLingual = document.createElementNS(svgNS, 'polygon');
+            bolsaLingual.setAttribute('id', `bolsa-L-${id}`);
+            bolsaLingual.setAttribute('class', 'bolsa-area');
+            svg.appendChild(bolsaLingual);
+            
+            const margenVestibular = document.createElementNS(svgNS, 'polyline');
+            margenVestibular.setAttribute('id', `margen-V-${id}`);
+            margenVestibular.setAttribute('class', 'margen-linea');
+            svg.appendChild(margenVestibular);
+
+            const margenLingual = document.createElementNS(svgNS, 'polyline');
+            margenLingual.setAttribute('id', `margen-L-${id}`);
+            margenLingual.setAttribute('class', 'margen-linea');
+            svg.appendChild(margenLingual);
+
+            const sondajeVestibular = document.createElementNS(svgNS, 'polyline');
+            sondajeVestibular.setAttribute('id', `sondaje-V-${id}`);
+            sondajeVestibular.setAttribute('class', 'sondaje-linea');
+            svg.appendChild(sondajeVestibular);
+
+            const sondajeLingual = document.createElementNS(svgNS, 'polyline');
+            sondajeLingual.setAttribute('id', `sondaje-L-${id}`);
+            sondajeLingual.setAttribute('class', 'sondaje-linea');
+            svg.appendChild(sondajeLingual);
+
+            return svg;
+        }
+
+        function actualizarLineasSondaje(id) {
+            const state = periodontalState[id];
+            const yBase = 50; // Línea cero (unión cemento-esmalte)
+            const escala = 3; // 3px por mm
+            
+            const margenPx = yBase + (state.margenGingival * escala);
+
+            // Lineas de Margen
+            const margenV = document.getElementById(`margen-V-${id}`);
+            const margenL = document.getElementById(`margen-L-${id}`);
+            margenV.setAttribute('points', `5,${margenPx} 45,${margenPx}`);
+            margenL.setAttribute('points', `5,${margenPx} 45,${margenPx}`); // Se dibujan en el mismo sitio pero se asociarán a caras distintas
+
+            // Lineas de Sondaje
+            const sondajeV = document.getElementById(`sondaje-V-${id}`);
+            const sondajeL = document.getElementById(`sondaje-L-${id}`);
+            const puntosSondajeV = state.sondaje.V.map((prof, i) => {
+                const yProf = margenPx + (prof * escala);
+                return `${5 + i * 20},${yProf}`;
+            }).join(' ');
+            const puntosSondajeL = state.sondaje.L.map((prof, i) => {
+                const yProf = margenPx + (prof * escala);
+                return `${5 + i * 20},${yProf}`;
+            }).join(' ');
+
+            sondajeV.setAttribute('points', puntosSondajeV);
+            sondajeL.setAttribute('points', puntosSondajeL);
+
+            // Area de Bolsa (polígono)
+            const bolsaV = document.getElementById(`bolsa-V-${id}`);
+            const bolsaL = document.getElementById(`bolsa-L-${id}`);
+            const puntosBolsaV = `${puntosSondajeV} 45,${margenPx} 5,${margenPx}`;
+            const puntosBolsaL = `${puntosSondajeL} 45,${margenPx} 5,${margenPx}`;
+            
+            bolsaV.setAttribute('points', puntosBolsaV);
+            bolsaL.setAttribute('points', puntosBolsaL);
+        }
+        
+        // --- NAVEGACIÓN POR CUADRANTES ---
+        const cuadranteButtons = document.querySelectorAll('.cuadrante-selector button');
+
+        function seleccionarCuadrante(cuadranteId) {
+            // Actualizar botones
+            cuadranteButtons.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.cuadrante === cuadranteId);
+            });
+            
+            // Mostrar/Ocultar formularios
+            document.querySelectorAll('.diente-form').forEach(form => {
+                form.classList.toggle('active', form.classList.contains(`cuadrante-${cuadranteId}`));
+            });
+        }
+        
+        cuadranteButtons.forEach(btn => {
+            btn.addEventListener('click', () => seleccionarCuadrante(btn.dataset.cuadrante));
+        });
+
+
+        // --- INICIALIZACIÓN ---
+        inicializarEstado();
+        generarUI();
+        Object.keys(periodontalState).forEach(id => actualizarVistaDiente(id));
+    });
+    </script>
+
+
+<script>
+
+// Mejora el autocompletado para mostrar ícono y datos del paciente
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('dpPacienteSearch');
+    const resultsDiv = document.getElementById('dpPacienteResults');
+    const hiddenId = document.getElementById('dpPacienteId');
+    const radiografiaSelect = document.getElementById('dpRadiografia');
+
+    if (searchInput) {
+        searchInput.addEventListener('input', async function () {
+            const query = this.value.trim();
+            hiddenId.value = '';
+            radiografiaSelect.innerHTML = '<option value="">Seleccione una radiografía</option>';
+            if (query.length < 2) {
+                resultsDiv.innerHTML = '';
+                return;
+            }
+            try {
+                const res = await fetch('get_pacientes.php?search=' + encodeURIComponent(query));
+                const data = await res.json();
+                if (data.success && data.pacientes.length > 0) {
+                    resultsDiv.classList.add('autocomplete-results');
+                    resultsDiv.innerHTML = data.pacientes.map(p =>
+                        `<div data-id="${p.id}" data-nombre="${p.nombre} ${p.apellido}">
+                            <i class="fas fa-user"></i>
+                            <span><strong>${p.nombre} ${p.apellido}</strong> <small style="color:#888;">(${p.cedula})</small></span>
+                        </div>`
+                    ).join('');
+                } else {
+                    resultsDiv.innerHTML = '<div><i class="fas fa-user-slash"></i> No se encontraron pacientes</div>';
+                }
+            } catch {
+                resultsDiv.innerHTML = '<div><i class="fas fa-exclamation-triangle"></i> Error al buscar pacientes</div>';
+            }
+        });
+
+        resultsDiv.addEventListener('click', function (e) {
+            if (e.target && (e.target.dataset.id || e.target.closest('div[data-id]'))) {
+                const target = e.target.dataset.id ? e.target : e.target.closest('div[data-id]');
+                searchInput.value = target.dataset.nombre;
+                hiddenId.value = target.dataset.id;
+                resultsDiv.innerHTML = '';
+                // Cargar radiografías del paciente seleccionado
+                if (typeof cargarRadiografiasDiagnostico === 'function') {
+                    cargarRadiografiasDiagnostico(hiddenId.value);
+                }
+            }
+        });
+
+        // Cerrar resultados al hacer clic fuera
+        document.addEventListener('click', function (e) {
+            if (!resultsDiv.contains(e.target) && e.target !== searchInput) {
+                resultsDiv.innerHTML = '';
+            }
+        });
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Mostrar el panel al hacer click en el menú
+    document.querySelectorAll('.menu-btn[data-panel="diagnostico_periodontal"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.content-panel').forEach(panel => panel.classList.remove('active'));
+            document.getElementById('diagnostico_periodontal').classList.add('active');
+        });
+    });
+
+    // Llenar pacientes y radiografías dinámicamente
+    async function cargarPacientesDiagnostico() {
+        const select = document.getElementById('dpPaciente');
+        if (!select) return;
+        select.innerHTML = '<option value="">Seleccione un paciente</option>';
+        try {
+            const res = await fetch('get_pacientes.php');
+            const data = await res.json();
+            if (data.success && data.pacientes.length > 0) {
+                data.pacientes.forEach(p => {
+                    select.innerHTML += `<option value="${p.id}">${p.nombre} ${p.apellido} (${p.cedula})</option>`;
+                });
+            }
+        } catch {}
+    }
+    async function cargarRadiografiasDiagnostico(pacienteId) {
+        const select = document.getElementById('dpRadiografia');
+        if (!select) return;
+        select.innerHTML = '<option value="">Seleccione una radiografía</option>';
+        if (!pacienteId) return;
+        try {
+            const res = await fetch('get_radiografias.php?id_paciente=' + pacienteId);
+            const data = await res.json();
+            if (data.success && data.radiografias.length > 0) {
+                data.radiografias.forEach(r => {
+                    select.innerHTML += `<option value="${r.id_radiografia}">ID ${r.id_radiografia} - ${r.fecha_subida}</option>`;
+                });
+            }
+        } catch {}
+    }
+    // Al cambiar paciente, cargar radiografías
+    document.getElementById('dpPaciente').addEventListener('change', function() {
+        cargarRadiografiasDiagnostico(this.value);
+    });
+
+    // Cargar pacientes al abrir el panel
+    document.querySelectorAll('.menu-btn[data-panel="diagnostico_periodontal"]').forEach(btn => {
+        btn.addEventListener('click', cargarPacientesDiagnostico);
+    });
+
+    // Enviar formulario
+    document.getElementById('diagnosticoPeriodontalForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        try {
+            const res = await fetch('guardar_diagnostico.php', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (data.success) {
+                alert('Diagnóstico guardado correctamente');
+                this.reset();
+            } else {
+                alert(data.message || 'Error al guardar diagnóstico');
+            }
+        } catch {
+            alert('Error de comunicación con el servidor');
+        }
+    });
+});
+</script>

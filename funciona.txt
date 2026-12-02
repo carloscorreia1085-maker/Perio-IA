@@ -1,0 +1,369 @@
+<section class="content-panel" id="analyze-radiography">
+    <div class="panel-header">
+        <h3><i class="fas fa-brain"></i> Analizar Radiografía con IA</h3>
+        <div class="panel-actions">
+            <button class="btn btn-secondary" data-panel="dashboard">
+                <i class="fas fa-times"></i> Cancelar
+            </button>
+        </div>
+    </div>
+    
+    <div class="panel-body">
+        <!-- Paso 1: Seleccionar Imagen -->
+        <div class="analysis-step active" id="analysisStep1">
+            <div class="step-header">
+                <span class="step-number">1</span>
+                <h4>Seleccionar Imagen</h4>
+            </div>
+            <div class="step-content">
+                <div class="upload-section">
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <h5>Subir Radiografía para Análisis</h5>
+                        <p>Arrastra y suelta una imagen o haz clic para seleccionar</p>
+                        <input type="file" id="radiographyFileInput" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary" onclick="document.getElementById('radiographyFileInput').click()">
+                            <i class="fas fa-folder-open"></i> Seleccionar Archivo
+                        </button>
+                    </div>
+                    <div class="upload-preview" id="uploadPreview" style="display: none;">
+                        <div class="preview-image">
+                            <img id="previewImg" alt="Vista previa">
+                        </div>
+                        <div class="preview-info">
+                            <p><strong>Archivo:</strong> <span id="fileName"></span></p>
+                            <p><strong>Tamaño:</strong> <span id="fileSize"></span></p>
+                        </div>
+                        <button class="btn btn-danger btn-sm" id="removeUploadBtn">
+                            <i class="fas fa-trash"></i> Quitar
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="step-actions">
+                    <button class="btn btn-next" id="analysisStep1NextBtn" disabled>
+                        Analizar con IA <i class="fas fa-brain"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paso 2: Resultados del Análisis -->
+        <div class="analysis-step" id="analysisStep2">
+            <div class="step-header">
+                <span class="step-number">2</span>
+                <h4>Resultados del Análisis</h4>
+            </div>
+            <div class="step-content">
+                <!-- Estado de carga del análisis -->
+                <div class="analysis-loading" id="analysisLoading">
+                    <div class="loading-container">
+                        <div class="ai-icon">
+                            <i class="fas fa-brain fa-pulse"></i>
+                        </div>
+                        <h4>Analizando radiografía...</h4>
+                        <p>La inteligencia artificial está procesando la imagen</p>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resultados del análisis -->
+                <div class="analysis-results" id="analysisResults" style="display: none;">
+                    <div class="results-container">
+                        <div class="results-header">
+                            <h4><i class="fas fa-chart-line"></i> Resultados del Análisis</h4>
+                            <div class="analysis-status">
+                                <span class="status-badge success">
+                                    <i class="fas fa-check-circle"></i>
+                                    Análisis Completado
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="results-content">
+                            <div class="original-processed-images">
+                                <div class="image-comparison">
+                                    <div class="image-section">
+                                        <h5><i class="fas fa-image"></i> Imagen Original</h5>
+                                        <div class="image-container">
+                                            <img id="originalImage" alt="Imagen original" style="max-width: 100%;">
+                                        </div>
+                                    </div>
+                                    <div class="image-section">
+                                        <h5><i class="fas fa-magic"></i> Análisis con IA</h5>
+                                        <div class="image-container">
+                                            <img id="processedImage" alt="Imagen procesada" style="max-width: 100%;">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="analysis-details">
+                                <div class="detail-section">
+                                    <h5><i class="fas fa-info-circle"></i> Información del Análisis</h5>
+                                    <div class="detail-grid">
+                                        <div class="detail-item">
+                                            <label>Fecha de Análisis:</label>
+                                            <span id="resultAnalysisDate"></span>
+                                        </div>
+                                        <div class="detail-item">
+                                            <label>Tipo de Imagen:</label>
+                                            <span>Radiografía Dental</span>
+                                        </div>
+                                        <div class="detail-item">
+                                            <label>Modelo de IA:</label>
+                                            <span>Perioscan V2.1</span>
+                                        </div>
+                                        <div class="detail-item">
+                                            <label>Precisión:</label>
+                                            <span>92,4%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="step-actions">
+                            <button class="btn btn-prev" id="analysisStep2PrevBtn">
+                                <i class="fas fa-arrow-left"></i> Volver
+                            </button>
+                            <button class="btn btn-secondary" id="downloadResultBtn">
+                                <i class="fas fa-download"></i> Descargar Resultado
+                            </button>
+                            <button class="btn btn-primary" id="newAnalysisBtn">
+                                <i class="fas fa-redo"></i> Nuevo Análisis
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error del análisis -->
+                <div class="analysis-error" id="analysisError" style="display: none;">
+                    <div class="error-container">
+                        <div class="error-icon">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h4>Error en el Análisis</h4>
+                        <p id="errorMessage">No se pudo conectar con el servicio de IA</p>
+                        <div class="error-actions">
+                            <button class="btn btn-primary" id="retryAnalysisBtn">
+                                <i class="fas fa-redo"></i> Reintentar
+                            </button>
+                            <button class="btn btn-prev" id="backToSelectionBtn">
+                                <i class="fas fa-arrow-left"></i> Volver a Selección
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+let uploadedFile = null;
+
+// Inicializar event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    initializeEventListeners();
+});
+
+function initializeEventListeners() {
+    // Upload de archivo
+    document.getElementById('radiographyFileInput').addEventListener('change', handleFileSelect);
+    document.getElementById('removeUploadBtn').addEventListener('click', removeUpload);
+
+    // Drag and drop
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('dragover', handleDragOver);
+    uploadArea.addEventListener('drop', handleDrop);
+
+    // Navegación entre pasos
+    document.getElementById('analysisStep1NextBtn').addEventListener('click', function() {
+        if (uploadedFile) {
+            performAIAnalysis();
+        }
+    });
+
+    document.getElementById('analysisStep2PrevBtn').addEventListener('click', function() {
+        showStep(1);
+    });
+
+    document.getElementById('newAnalysisBtn').addEventListener('click', function() {
+        resetAnalysis();
+        showStep(1);
+    });
+
+    // Botones de acción
+    document.getElementById('downloadResultBtn').addEventListener('click', downloadResult);
+    document.getElementById('retryAnalysisBtn').addEventListener('click', performAIAnalysis);
+    document.getElementById('backToSelectionBtn').addEventListener('click', function() {
+        showStep(1);
+    });
+}
+
+// Manejo de archivos
+function handleFileSelect(event) {
+    const file = event.target.files[0];
+    if (file) {
+        processFile(file);
+    }
+}
+
+function handleDragOver(event) {
+    event.preventDefault();
+    event.currentTarget.classList.add('drag-over');
+}
+
+function handleDrop(event) {
+    event.preventDefault();
+    event.currentTarget.classList.remove('drag-over');
+    
+    const files = event.dataTransfer.files;
+    if (files.length > 0) {
+        processFile(files[0]);
+    }
+}
+
+function processFile(file) {
+    if (!file.type.startsWith('image/')) {
+        alert('Por favor selecciona un archivo de imagen válido');
+        return;
+    }
+
+    uploadedFile = file;
+    
+    // Mostrar preview
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        document.getElementById('previewImg').src = e.target.result;
+        document.getElementById('fileName').textContent = file.name;
+        document.getElementById('fileSize').textContent = formatFileSize(file.size);
+        document.getElementById('uploadPreview').style.display = 'block';
+        document.getElementById('uploadArea').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+    
+    document.getElementById('analysisStep1NextBtn').disabled = false;
+}
+
+function removeUpload() {
+    uploadedFile = null;
+    document.getElementById('uploadPreview').style.display = 'none';
+    document.getElementById('uploadArea').style.display = 'block';
+    document.getElementById('radiographyFileInput').value = '';
+    document.getElementById('analysisStep1NextBtn').disabled = true;
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Navegación entre pasos
+function showStep(stepNumber) {
+    // Ocultar todos los pasos
+    document.querySelectorAll('.analysis-step').forEach(step => {
+        step.classList.remove('active');
+    });
+    
+    // Mostrar el paso seleccionado
+    document.getElementById(`analysisStep${stepNumber}`).classList.add('active');
+}
+
+// Análisis con IA - FUNCIÓN PRINCIPAL QUE FUNCIONA
+async function performAIAnalysis() {
+    showStep(2);
+    document.getElementById('analysisLoading').style.display = 'block';
+    document.getElementById('analysisResults').style.display = 'none';
+    document.getElementById('analysisError').style.display = 'none';
+    
+    if (!uploadedFile) {
+        showAnalysisError('No se ha seleccionado ninguna imagen');
+        return;
+    }
+
+    try {
+        // Mostrar imagen original mientras se procesa
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            document.getElementById('originalImage').src = e.target.result;
+        };
+        reader.readAsDataURL(uploadedFile);
+        
+        // Enviar imagen a la API de IA (CÓDIGO QUE FUNCIONA)
+        const formData = new FormData();
+        formData.append("file", uploadedFile);
+
+        const response = await fetch("https://ca985754c106.ngrok-free.app/predict", {
+            method: "POST",
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error('Error en la predicción de IA');
+        }
+
+        // Recibir resultado como blob
+        const blob = await response.blob();
+        const resultImageUrl = URL.createObjectURL(blob);
+        
+        // Mostrar resultados
+        showAnalysisResults(resultImageUrl);
+        
+    } catch (error) {
+        console.error('Error en análisis:', error);
+        showAnalysisError(error.message || 'No se pudo conectar con el servidor de IA');
+    }
+}
+
+function showAnalysisResults(resultImageUrl) {
+    // Ocultar loading
+    document.getElementById('analysisLoading').style.display = 'none';
+    
+    // Mostrar imagen procesada
+    document.getElementById('processedImage').src = resultImageUrl;
+    
+    // Llenar información
+    document.getElementById('resultAnalysisDate').textContent = new Date().toLocaleString();
+    
+    // Mostrar resultados
+    document.getElementById('analysisResults').style.display = 'block';
+}
+
+function showAnalysisError(errorMessage) {
+    document.getElementById('analysisLoading').style.display = 'none';
+    document.getElementById('errorMessage').textContent = errorMessage;
+    document.getElementById('analysisError').style.display = 'block';
+}
+
+function downloadResult() {
+    const processedImage = document.getElementById('processedImage');
+    if (!processedImage.src) {
+        alert('No hay resultado para descargar');
+        return;
+    }
+    
+    const link = document.createElement('a');
+    link.download = `analisis_ia_${new Date().getTime()}.png`;
+    link.href = processedImage.src;
+    link.click();
+}
+
+function resetAnalysis() {
+    uploadedFile = null;
+    document.getElementById('uploadPreview').style.display = 'none';
+    document.getElementById('uploadArea').style.display = 'block';
+    document.getElementById('radiographyFileInput').value = '';
+    document.getElementById('analysisStep1NextBtn').disabled = true;
+    document.getElementById('originalImage').src = '';
+    document.getElementById('processedImage').src = '';
+}
+</script>

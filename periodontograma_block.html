@@ -1,0 +1,277 @@
+<!-- Bloque mejorado del periodontograma para integración manual -->
+
+<div class="form-section full-width" id="periodontogramaSection" style="margin-top: 20px;">
+    <h4 style="color: #90caf9;"><i class="fas fa-tooth"></i> Periodontograma Interactivo Mejorado</h4>
+    <svg id="svgPeriodontograma" width="100%" height="360" viewBox="0 0 1200 360" style="background-color:#1a2131; border-radius:12px; border:1px solid #374151;">
+        <!-- Se genera vía JavaScript -->
+    </svg>
+    <div style="margin-top: 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+        <button type="button" id="exportExcelBtn" class="btn btn-primary" style="flex: 1 0 150px;">
+            <i class="fas fa-file-excel"></i> Exportar a Excel
+        </button>
+        <button type="button" id="resetPeriodontogramaBtn" class="btn btn-secondary" style="flex: 1 0 150px; background-color: #555; border-color: #444;">
+            <i class="fas fa-undo"></i> Resetear Periodontograma
+        </button>
+        <div id="legend" style="color: #90caf9; font-size: 0.9rem; user-select: none;">
+            <strong>Leyenda:</strong>
+            <span style="display:inline-block; width: 16px; height: 16px; background:#232b3e; border: 1.5px solid #90caf9; margin-left: 8px; vertical-align: middle;"></span> Normal
+            <span style="display:inline-block; width: 16px; height: 16px; background:#e53935; margin-left: 12px; vertical-align: middle;"></span> Sangrado
+            <span style="display:inline-block; width: 16px; height: 16px; background:#2196f3; margin-left: 12px; vertical-align: middle;"></span> Profundidad de sondeo
+        </div>
+    </div>
+    <!-- Campo oculto para guardar los datos -->
+    <input type="hidden" name="periodontograma_datos" id="periodontograma_datos">
+</div>
+
+<style>
+/* Estilos para periodontograma mejorado */
+#svgPeriodontograma {
+    user-select: none;
+}
+
+.tooth {
+    cursor: pointer;
+    stroke: #90caf9;
+    stroke-width: 2;
+    fill: #232b3e;
+    transition: fill 0.3s;
+}
+
+.tooth:hover {
+    fill: #64b5f6;
+}
+
+.site {
+    cursor: pointer;
+    fill: #374151;
+    stroke: #90caf9;
+    stroke-width: 1;
+    transition: fill 0.3s;
+}
+
+.site.normal {
+    fill: #374151;
+}
+
+.site.bleeding {
+    fill: #e53935;
+}
+
+.site.probing {
+    fill: #2196f3;
+}
+
+.site text {
+    pointer-events: none;
+    fill: #90caf9;
+    font-size: 8px;
+    user-select: none;
+}
+
+.tooth-number {
+    fill: #90caf9;
+    font-size: 12px;
+    user-select: none;
+    pointer-events: none;
+}
+
+/* Tooltip */
+.tooltip {
+    position: absolute;
+    background: #232b3e;
+    color: #90caf9;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 1000;
+    max-width: 220px;
+    white-space: nowrap;
+    box-shadow: 0 0 8px rgba(33,150,243,0.5);
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const svg = document.getElementById('svgPeriodontograma');
+    const hiddenInput = document.getElementById('periodontograma_datos');
+    const exportBtn = document.getElementById('exportExcelBtn');
+    const resetBtn = document.getElementById('resetPeriodontogramaBtn');
+
+    const periodontogramaData = {};
+
+    const toothWidth = 40;
+    const toothHeight = 60;
+    const siteRadius = 8;
+    const spacing = 10;
+    const startX = 20;
+    const startYTop = 40;
+    const startYBottom = 180;
+
+    const sites = [
+        { name: 'MB', dx: 10, dy: 10 },
+        { name: 'B', dx: 20, dy: 5 },
+        { name: 'DB', dx: 30, dy: 10 },
+        { name: 'ML', dx: 10, dy: 50 },
+        { name: 'L', dx: 20, dy: 55 },
+        { name: 'DL', dx: 30, dy: 50 }
+    ];
+
+    const tooltip = document.createElement('div');
+    tooltip.className = 'tooltip';
+    document.body.appendChild(tooltip);
+
+    function showTooltip(text, x, y) {
+        tooltip.textContent = text;
+        tooltip.style.left = x + 12 + 'px';
+        tooltip.style.top = y + 12 + 'px';
+        tooltip.style.opacity = 1;
+    }
+
+    function hideTooltip() {
+        tooltip.style.opacity = 0;
+    }
+
+    function crearDiente(numero, x, y) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.classList.add('tooth');
+        g.dataset.numero = numero;
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', toothWidth);
+        rect.setAttribute('height', toothHeight);
+        rect.setAttribute('rx', 8);
+        rect.setAttribute('ry', 8);
+        rect.setAttribute('fill', '#232b3e');
+        rect.setAttribute('stroke', '#90caf9');
+        rect.setAttribute('stroke-width', '2');
+        g.appendChild(rect);
+
+        sites.forEach(site => {
+            const cx = x + site.dx;
+            const cy = y + site.dy;
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.classList.add('site', 'normal');
+            circle.setAttribute('cx', cx);
+            circle.setAttribute('cy', cy);
+            circle.setAttribute('r', siteRadius);
+            circle.dataset.site = site.name;
+            circle.dataset.tooth = numero;
+            circle.dataset.estado = 'normal';
+            g.appendChild(circle);
+
+            circle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const currentEstado = circle.dataset.estado;
+                let input = prompt(`Diente ${numero} - Sitio ${site.name}\nIngrese profundidad de sondeo (mm) o "S" para sangrado, vacío para normal:`, currentEstado === 'normal' ? '' : currentEstado);
+                if (input === null) return;
+                input = input.trim().toUpperCase();
+                if (input === '') {
+                    circle.dataset.estado = 'normal';
+                    circle.classList.remove('bleeding', 'probing');
+                    circle.classList.add('normal');
+                    updateData(numero, site.name, 'normal');
+                } else if (input === 'S') {
+                    circle.dataset.estado = 'bleeding';
+                    circle.classList.remove('normal', 'probing');
+                    circle.classList.add('bleeding');
+                    updateData(numero, site.name, 'Sangrado');
+                } else if (!isNaN(input) && Number(input) >= 0 && Number(input) <= 20) {
+                    circle.dataset.estado = input;
+                    circle.classList.remove('normal', 'bleeding');
+                    circle.classList.add('probing');
+                    updateData(numero, site.name, Number(input));
+                } else {
+                    alert('Entrada inválida. Use un número entre 0 y 20, "S" para sangrado, o deje vacío para normal.');
+                }
+            });
+
+            circle.addEventListener('mouseenter', (e) => {
+                const estado = circle.dataset.estado;
+                let text = `Diente ${numero} - Sitio ${site.name}: `;
+                if (estado === 'normal') text += 'Normal';
+                else if (estado === 'bleeding') text += 'Sangrado';
+                else text += `Profundidad: ${estado} mm`;
+                showTooltip(text, e.pageX, e.pageY);
+            });
+            circle.addEventListener('mouseleave', hideTooltip);
+        });
+
+        const textNum = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        textNum.setAttribute('x', x + toothWidth / 2);
+        textNum.setAttribute('y', y + toothHeight + 15);
+        textNum.setAttribute('text-anchor', 'middle');
+        textNum.classList.add('tooth-number');
+        textNum.textContent = numero;
+        g.appendChild(textNum);
+
+        svg.appendChild(g);
+
+        periodontogramaData[numero] = {};
+        sites.forEach(site => {
+            periodontogramaData[numero][site.name] = 'normal';
+        });
+    }
+
+    function updateData(tooth, site, estado) {
+        if (!periodontogramaData[tooth]) periodontogramaData[tooth] = {};
+        periodontogramaData[tooth][site] = estado;
+        hiddenInput.value = JSON.stringify(periodontogramaData);
+    }
+
+    function generarDientes() {
+        svg.innerHTML = '';
+        for (let i = 1; i <= 16; i++) {
+            const x = startX + (i - 1) * (toothWidth + spacing);
+            crearDiente(i, x, startYTop);
+        }
+        for (let i = 17; i <= 32; i++) {
+            const x = startX + (i - 17) * (toothWidth + spacing);
+            crearDiente(i, x, startYBottom);
+        }
+        hiddenInput.value = JSON.stringify(periodontogramaData);
+    }
+
+    generarDientes();
+
+    exportBtn.addEventListener('click', () => {
+        const rows = [];
+        rows.push(['Diente', 'Sitio', 'Estado']);
+        for (const tooth in periodontogramaData) {
+            for (const site in periodontogramaData[tooth]) {
+                rows.push([tooth, site, periodontogramaData[tooth][site]]);
+            }
+        }
+
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        XLSX.utils.book_append_sheet(wb, ws, 'Periodontograma');
+
+        XLSX.writeFile(wb, 'periodontograma.xlsx');
+    });
+
+    resetBtn.addEventListener('click', () => {
+        for (const tooth in periodontogramaData) {
+            for (const site in periodontogramaData[tooth]) {
+                periodontogramaData[tooth][site] = 'normal';
+            }
+        }
+        // Reset visual
+        svg.querySelectorAll('.site').forEach(circle => {
+            circle.dataset.estado = 'normal';
+            circle.classList.remove('bleeding', 'probing');
+            circle.classList.add('normal');
+        });
+        hiddenInput.value = JSON.stringify(periodontogramaData);
+    });
+
+    document.getElementById('diagnosticoPeriodontalForm').addEventListener('submit', () => {
+        hiddenInput.value = JSON.stringify(periodontogramaData);
+    });
+});
+</script>

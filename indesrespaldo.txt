@@ -1,0 +1,314 @@
+from fastapi import FastAPI, File, UploadFile, HTTPException 
+from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+import numpy as np
+import cv2
+import io
+import os
+from typing import List, Tuple
+import traceback
+import logging
+import math
+
+# --- Detectron2 Imports ---
+try:
+    from detectron2.config import get_cfg
+    from detectron2.engine import DefaultPredictor
+    DETECTRON2_AVAILABLE = True
+except ImportError:
+    DETECTRON2_AVAILABLE = False
+    get_cfg, DefaultPredictor = None, None
+
+# --- Basic Configuration ---
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(
+    title="Dental Bone Loss Detection API",
+    version="6.0.0",
+    description="API para calcular pérdida ósea en cm con visualización profesional y moderna."
+)
+
+# --- CORS Middleware ---
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# --- Model Loading ---
+predictor = None
+if DETECTRON2_AVAILABLE:
+    try:
+        cfg = get_cfg()
+        config_file_path = os.getenv("CONFIG_PATH", "/content/drive/MyDrive/Deteccion_Perdida_Osea/output/config.yaml")
+        model_weights_path = os.getenv("MODEL_PATH", "/content/drive/MyDrive/Deteccion_Perdida_Osea/output/model_final.pth")
+        
+        if not os.path.exists(config_file_path): raise FileNotFoundError(f"Config file not found at: {config_file_path}")
+        if not os.path.exists(model_weights_path): raise FileNotFoundError(f"Model weights not found at: {model_weights_path}")
+
+        cfg.merge_from_file(config_file_path)
+        cfg.MODEL.WEIGHTS = model_weights_path
+        cfg.MODEL.ROI_HEADS.SCORE_THRESH_TEST = 0.5
+        
+        logger.info("Cargando modelo Detectron2...")
+        predictor = DefaultPredictor(cfg)
+        logger.info("Modelo cargado con éxito.")
+    except Exception as e:
+        logger.error(f"Error cargando configuración del modelo: {e}")
+        predictor = None
+else:
+    logger.error("Detectron2 no encontrado. Instálalo para usar la API.")
+
+# --- HELPER FUNCTIONS ---
+def calculate_pixel_to_cm_ratio_from_boxes(boxes: np.ndarray) -> float:
+    if len(boxes) == 0:
+        return 0.01  # fallback
+    total_pixel_width = sum([x2 - x1 for x1, _, x2, _ in boxes])
+    estimated_cm_width = len(boxes) * 0.75  # promedio clínico por diente (0.75cm)
+    return estimated_cm_width / total_pixel_width
+
+def calculate_bone_loss(cej_y: int, bone_crest_y: int, cm_per_pixel: float) -> float:
+    """Calcula la pérdida ósea en cm entre CEJ y cresta ósea"""
+    pixel_distance = abs(bone_crest_y - cej_y)
+    bone_loss_cm = pixel_distance * cm_per_pixel
+    return round(bone_loss_cm, 2)
+
+def severity_color(cm: float) -> Tuple[int, int, int]:
+    """Devuelve color clínico según severidad"""
+    if cm < 0.3:
+        return (0, 200, 0)      # Verde leve
+    elif cm < 1.0:
+        return (0, 165, 255)    # Naranja moderado
+    else:
+        return (0, 0, 255)      # Rojo severo
+
+def sort_boxes_left_to_right(boxes: np.ndarray) -> np.ndarray:
+    if boxes.ndim == 2 and boxes.shape[1] >= 1:
+        return boxes[np.argsort(boxes[:, 0])]
+    return boxes
+
+def enhance_image_region(region: np.ndarray) -> np.ndarray:
+    if len(region.shape) == 3:
+        gray = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+    else:
+        gray = region.copy()
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    enhanced = clahe.apply(gray)
+    blurred = cv2.GaussianBlur(enhanced, (3, 3), 0)
+    return blurred
+
+def find_cementoenamel_junction(img: np.ndarray, box: Tuple[int, int, int, int]) -> int:
+    x1, y1, x2, y2 = box
+    tooth_region = img[y1:y2, x1:x2]
+    if tooth_region.size == 0:
+        return y1 + int((y2 - y1) * 0.25)
+    enhanced_region = enhance_image_region(tooth_region)
+    region_height, region_width = enhanced_region.shape
+    search_height = int(region_height * 0.4)
+    search_region = enhanced_region[:search_height, :]
+    sobelx = cv2.Sobel(search_region, cv2.CV_64F, 1, 0, ksize=3)
+    horizontal_edges = np.abs(sobelx)
+    edge_strength = np.sum(horizontal_edges, axis=1)
+    if len(edge_strength) > 0 and np.max(edge_strength) > 0:
+        cej_position = np.argmax(edge_strength)
+    else:
+        intensity_profile = np.mean(search_region, axis=1)
+        gradient = np.gradient(intensity_profile)
+        cej_position = np.argmax(np.abs(gradient))
+    cej_position = max(5, min(cej_position, search_height - 5))
+    return y1 + cej_position
+
+def find_alveolar_bone_crest(img: np.ndarray, box: Tuple[int, int, int, int], cej_y: int) -> int:
+    x1, y1, x2, y2 = box
+    search_start = min(cej_y + 10, y2 - 15)
+    search_end = min(y2, search_start + int((y2 - y1) * 0.6))
+    search_region = img[search_start:search_end, x1:x2]
+    if search_region.size == 0:
+        return search_start
+    enhanced_region = enhance_image_region(search_region)
+    edges = cv2.Canny(enhanced_region, 50, 150)
+    horizontal_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (25, 1))
+    horizontal_edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, horizontal_kernel)
+    horizontal_strength = np.sum(horizontal_edges, axis=1)
+    if np.max(horizontal_strength) > search_region.shape[1] * 0.2:
+        bone_crest_pos = np.argmax(horizontal_strength)
+    else:
+        intensity_profile = np.mean(enhanced_region, axis=1)
+        gradient = np.gradient(intensity_profile)
+        bone_crest_pos = np.argmax(np.abs(gradient))
+    bone_crest_pos = max(3, min(bone_crest_pos, search_region.shape[0] - 3))
+    return search_start + bone_crest_pos
+
+def draw_clear_text(img: np.ndarray, text: str, position: Tuple[int, int], 
+                   font_scale: float = 0.7, thickness: int = 2, 
+                   color: Tuple[int, int, int] = (0, 0, 0),
+                   bg_color: Tuple[int, int, int] = None):
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    x, y = position
+    if bg_color is not None:
+        text_size = cv2.getTextSize(text, font, font_scale, thickness)[0]
+        padding = 8
+        cv2.rectangle(img, 
+                     (x - padding, y - text_size[1] - padding),
+                     (x + text_size[0] + padding, y + padding), 
+                     bg_color, -1)
+        cv2.rectangle(img, 
+                     (x - padding, y - text_size[1] - padding),
+                     (x + text_size[0] + padding, y + padding), 
+                     color, 1)
+    cv2.putText(img, text, (x, y), font, font_scale, color, thickness, cv2.LINE_AA)
+
+def create_clean_background(width: int, height: int) -> np.ndarray:
+    background = np.full((height, width, 3), 248, dtype=np.uint8)
+    for i in range(height):
+        intensity = 248 - int(i / height * 8)
+        background[i] = (intensity, intensity, intensity)
+    return background
+
+def draw_extended_measurement_line(img: np.ndarray, center_x: int, cej_y: int, 
+                                 bone_crest_y: int, box: Tuple[int, int, int, int], 
+                                 color: Tuple[int, int, int]):
+    x1, y1, x2, y2 = box
+    extended_top = min(y1 - 10, cej_y - 5)
+    extended_bottom = max(y2 + 10, bone_crest_y + 5)
+    cv2.line(img, (center_x, extended_top), (center_x, extended_bottom), color, 2, cv2.LINE_AA)
+    marker_length = 15
+    cv2.line(img, (center_x - marker_length, cej_y), (center_x + marker_length, cej_y), color, 2, cv2.LINE_AA)
+    cv2.line(img, (center_x - marker_length, bone_crest_y), (center_x + marker_length, bone_crest_y), color, 2, cv2.LINE_AA)
+    return extended_top, extended_bottom
+
+# --- API ENDPOINTS ---
+@app.get("/")
+def read_root():
+    return {"status": "Dental Bone Loss Detection API running"}
+
+@app.post("/predict")
+async def predict(file: UploadFile = File(...)):
+    if not predictor:
+        raise HTTPException(status_code=503, detail="Modelo no cargado.")
+
+    try:
+        contents = await file.read()
+        img_array = np.frombuffer(contents, np.uint8)
+        original_img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        if original_img is None:
+            raise HTTPException(status_code=400, detail="Archivo de imagen inválido.")
+            
+        working_img = original_img.copy()
+        height, width = working_img.shape[:2]
+
+        target_width = 1200
+        if width != target_width:
+            scale_factor = target_width / width
+            new_height = int(height * scale_factor)
+            working_img = cv2.resize(working_img, (target_width, new_height), interpolation=cv2.INTER_LANCZOS4)
+            height, width = working_img.shape[:2]
+        
+        gray = cv2.cvtColor(working_img, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        enhanced_gray = clahe.apply(gray)
+        processed_img = cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2BGR)
+
+        outputs = predictor(processed_img)
+        instances = outputs["instances"].to("cpu")
+        boxes = instances.pred_boxes.tensor.numpy()
+
+        cm_per_pixel = calculate_pixel_to_cm_ratio_from_boxes(boxes)
+        annotated_img = working_img.copy()
+
+        if len(boxes) == 0:
+            panel_width = 450
+            final_height = max(height, 600)
+            final_image = create_clean_background(width + panel_width, final_height)
+            final_image[0:height, 0:width] = working_img
+            draw_clear_text(final_image, "ANÁLISIS DE PÉRDIDA ÓSEA", (width + 50, 80), 1.1, 3, (40, 80, 160), (240, 240, 245))
+            draw_clear_text(final_image, "No se detectaron dientes", (width + 80, height // 2 - 20), 1.0, 2, (0, 0, 200), (245, 245, 245))
+            _, img_encoded = cv2.imencode(".jpg", final_image, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            return StreamingResponse(io.BytesIO(img_encoded.tobytes()), media_type="image/jpeg")
+
+        boxes = sort_boxes_left_to_right(boxes)
+        measurements = []
+        vertical_midpoint = height * 0.5
+
+        for i, box in enumerate(boxes):
+            x1, y1, x2, y2 = map(int, box)
+            if (x2 - x1) < 25 or (y2 - y1) < 40:
+                continue
+                
+            cej_y = find_cementoenamel_junction(processed_img, (x1, y1, x2, y2))
+            bone_crest_y = find_alveolar_bone_crest(processed_img, (x1, y1, x2, y2), cej_y)
+            bone_loss_cm = calculate_bone_loss(cej_y, bone_crest_y, cm_per_pixel)
+            
+            box_center_y = (y1 + y2) / 2
+            jaw = "Superior" if box_center_y < vertical_midpoint else "Inferior"
+            
+            measurements.append({
+                'tooth_number': i + 1, 
+                'bone_loss_cm': bone_loss_cm, 
+                'jaw': jaw,
+                'cej_y': cej_y,
+                'bone_crest_y': bone_crest_y,
+                'box': (x1, y1, x2, y2)
+            })
+            
+            color = severity_color(bone_loss_cm)
+            cv2.rectangle(annotated_img, (x1, y1), (x2, y2), color, 2)
+            
+            center_x = (x1 + x2) // 2
+            draw_extended_measurement_line(annotated_img, center_x, cej_y, bone_crest_y, (x1, y1, x2, y2), color)
+            
+            marker_radius = 6
+            cv2.circle(annotated_img, (center_x, cej_y), marker_radius, color, -1, cv2.LINE_AA)
+            cv2.circle(annotated_img, (center_x, bone_crest_y), marker_radius, color, -1, cv2.LINE_AA)
+            text = f"{i+1}"
+            draw_clear_text(annotated_img, text, (x1+5, y1-15), 0.8, 2, (255, 255, 255), color)
+
+        # Panel lateral
+        panel_width = 500
+        final_height = max(height, 800)
+        final_image = create_clean_background(width + panel_width, final_height)
+        final_image[0:height, 0:width] = annotated_img
+
+        panel_x = width + 30
+        draw_clear_text(final_image, "INFORME DE PÉRDIDA ÓSEA", (panel_x, 50), 1.2, 3, (30, 70, 150), (240, 245, 255))
+        cv2.line(final_image, (panel_x, 80), (width + panel_width - 30, 80), (30, 70, 150), 2)
+
+        current_y = 120
+        draw_clear_text(final_image, "MEDICIONES INDIVIDUALES", (panel_x, current_y), 0.9, 2, (40, 40, 40), (250, 250, 255))
+        draw_clear_text(final_image, f"Total dientes detectados: {len(measurements)}", (panel_x, current_y + 30), 0.6, 1, (80, 80, 80))
+        current_y += 60
+        
+        for i, data in enumerate(measurements):
+            if current_y > final_height - 200:
+                break
+            color = severity_color(data['bone_loss_cm'])
+            cv2.rectangle(final_image, (panel_x, current_y - 20), (panel_x + 25, current_y), color, -1)
+            text = f"Diente {data['tooth_number']} ({'S' if data['jaw']=='Superior' else 'I'}): {data['bone_loss_cm']:.2f} cm"
+            draw_clear_text(final_image, text, (panel_x + 35, current_y - 2), 0.65, 1, (50, 50, 50))
+            current_y += 35
+
+        # Estadísticas
+        current_y += 20
+        draw_clear_text(final_image, "ESTADÍSTICAS GENERALES", (panel_x, current_y), 0.9, 2, (40, 40, 40), (255, 250, 245))
+        current_y += 40
+
+        superior_teeth = [m for m in measurements if m['jaw'] == 'Superior']
+        inferior_teeth = [m for m in measurements if m['jaw'] == 'Inferior']
+        
+        if superior_teeth:
+            avg_superior = np.mean([t['bone_loss_cm'] for t in superior_teeth])
+            max_superior = np.max([t['bone_loss_cm'] for t in superior_teeth])
+            draw_clear_text(final_image, "ARCADA SUPERIOR", (panel_x, current_y), 0.75, 2, (60, 50, 40))
+            stats_text = f"Dientes: {len(superior_teeth)} | Prom: {avg_superior:.2f} cm | Máx: {max_superior:.2f} cm"
+            draw_clear_text(final_image, stats_text, (panel_x, current_y + 25), 0.55, 1, (80, 70, 60))
+            current_y += 60
+            
+        if inferior_teeth:
+            avg_inferior = np.mean([t['bone_loss_cm'] for t in inferior_teeth])
+            max_inferior = np.max([t['bone_loss_cm'] for t in inferior_teeth])
+            draw_clear_text(final_image, "ARCADA INFERIOR", (panel_x, current_y), 0.75, 2, (60, 50, 40))
+            stats_text = f"Dientes: {len(inferior_teeth)} | Prom: {avg_inferior:.2f} cm | Máx: {max_inferior:.2f} cm"
+            draw_clear_text(final

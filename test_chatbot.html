@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Chatbot</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        input {
+            width: 70%;
+            padding: 10px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #response {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9fafb;
+            border-radius: 8px;
+            min-height: 100px;
+        }
+
+        .debug {
+            background: #fef3c7;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🦷 Test Chatbot - Ándrea Villar</h1>
+        <p>Prueba escribiendo: <strong>"información de Ándrea Villar"</strong> o solo <strong>"Ándrea Villar"</strong>
+        </p>
+
+        <input type="text" id="question" placeholder="Escribe tu pregunta..." value="información de Ándrea Villar">
+        <button onclick="sendQuestion()">Enviar</button>
+
+        <div id="debug" class="debug"></div>
+        <div id="response"></div>
+    </div>
+
+    <script>
+        async function sendQuestion() {
+            const question = document.getElementById('question').value;
+            const debugDiv = document.getElementById('debug');
+            const responseDiv = document.getElementById('response');
+
+            debugDiv.innerHTML = '⏳ Enviando pregunta: "' + question + '"...';
+            responseDiv.innerHTML = '⏳ Esperando respuesta...';
+
+            try {
+                const response = await fetch('chatbot.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+
+                debugDiv.innerHTML = '✅ Respuesta recibida<br>Intent Type: ' + (data.intent_type || 'N/A') + '<br>Success: ' + data.success;
+
+                if (data.success) {
+                    responseDiv.innerHTML = data.response;
+                } else {
+                    responseDiv.innerHTML = '❌ Error: ' + data.message;
+                }
+            } catch (error) {
+                debugDiv.innerHTML = '❌ Error de conexión';
+                responseDiv.innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // Enviar con Enter
+        document.getElementById('question').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendQuestion();
+        });
+    </script>
+</body>
+
+</html>

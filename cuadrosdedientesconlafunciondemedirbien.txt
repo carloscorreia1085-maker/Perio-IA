@@ -1,0 +1,720 @@
+from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+import numpy as np
+import cv2
+import io
+import os
+from typing import List, Tuple, Dict
+import traceback
+import logging
+from scipy import ndimage
+from scipy.signal import find_peaks
+
+# --- Detectron2 Imports ---
+try:
+    from detectron2.config import get_cfg
+    from detectron2.engine import DefaultPredictor
+    DETECTRON2_AVAILABLE = True
+except ImportError:
+    DETECTRON2_AVAILABLE = False
+    get_cfg, DefaultPredictor = None, None
+
+# --- Configuration ---
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(
+    title="Advanced Dental Bone Loss Detection API",
+    version="6.0.0",
+    description="Sistema profesional de deteccion de perdida osea dental con mediciones precisas"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# --- Model Loading ---
+predictor = None
+if DETECTRON2_AVAILABLE:
+    try:
+        cfg = get_cfg()
+        config_file_path = os.getenv("CONFIG_PATH", "/content/drive/MyDrive/Deteccion_Perdida_Osea/output/config.yaml")
+        model_weights_path = os.getenv("MODEL_PATH", "/content/drive/MyDrive/Deteccion_Perdida_Osea/output/model_final.pth")
+        
+        if not os.path.exists(config_file_path): 
+            raise FileNotFoundError(f"Config file not found: {config_file_path}")
+        if not os.path.exists(model_weights_path): 
+            raise FileNotFoundError(f"Model weights not found: {model_weights_path}")
+
+        cfg.merge_from_file(config_file_path)
+        cfg.MODEL.WEIGHTS = model_weights_path
+        cfg.MODEL.ROI_HEADS.SCORE_THRESH_TEST = 0.45
+        cfg.MODEL.ROI_HEADS.NMS_THRESH_TEST = 0.3
+        
+        logger.info("Loading Detectron2 model...")
+        predictor = DefaultPredictor(cfg)
+        logger.info("Model loaded successfully.")
+    except Exception as e:
+        logger.error(f"Error loading model: {e}")
+        predictor = None
+
+# --- MODERN COLOR PALETTE ---
+MODERN_COLORS = [
+    (72, 219, 251),    # Cyan brillante
+    (129, 236, 236),   # Aqua
+    (88, 214, 141),    # Verde menta
+    (250, 208, 44),    # Dorado
+    (255, 138, 76),    # Coral
+    (255, 107, 129),   # Rosa salmon
+    (162, 155, 254),   # Lavanda
+    (108, 92, 231),    # Purpura
+    (94, 234, 212),    # Turquesa
+    (253, 224, 71),    # Amarillo
+    (251, 146, 60),    # Naranja
+    (244, 114, 182),   # Rosa fuerte
+]
+
+# --- CALIBRACION MEJORADA Y CORREGIDA ---
+class DentalCalibration:
+    """Clase para calibracion precisa basada en anatomia dental real"""
+    
+    AVERAGE_TOOTH_WIDTH = 8.5  # mm
+    AVERAGE_TOOTH_HEIGHT = 24.0  # mm
+    
+    @staticmethod
+    def calculate_precise_ratio(boxes: np.ndarray, img_width: int) -> float:
+        """
+        Calcula ratio pixel-to-mm usando multiples metodos
+        """
+        if len(boxes) == 0:
+            return 0.08
+        
+        valid_boxes = []
+        
+        # Filtrar boxes validos por dimensiones realistas
+        for box in boxes:
+            x1, y1, x2, y2 = box
+            width = x2 - x1
+            height = y2 - y1
+            
+            if (30 <= width <= 300) and (50 <= height <= 400):
+                valid_boxes.append(box)
+        
+        if len(valid_boxes) == 0:
+            return 0.08
+        
+        boxes = np.array(valid_boxes)
+        methods_results = []
+        
+        # METODO 1: Ancho promedio de dientes
+        widths = [x2 - x1 for x1, _, x2, _ in boxes]
+        avg_width_px = np.mean(widths)
+        
+        if len(boxes) <= 8:
+            tooth_width_ref = 7.5
+        elif len(boxes) <= 14:
+            tooth_width_ref = DentalCalibration.AVERAGE_TOOTH_WIDTH
+        else:
+            tooth_width_ref = 9.0
+            
+        ratio_1 = tooth_width_ref / avg_width_px
+        methods_results.append(ratio_1)
+        
+        # METODO 2: Ancho total de la arcada
+        if len(boxes) >= 3:
+            sorted_boxes = boxes[np.argsort(boxes[:, 0])]
+            total_span = sorted_boxes[-1][2] - sorted_boxes[0][0]
+            
+            if len(boxes) <= 8:
+                estimated_mm = len(boxes) * 7.5
+            elif len(boxes) <= 12:
+                estimated_mm = len(boxes) * 8.0
+            else:
+                estimated_mm = len(boxes) * 8.5
+                
+            ratio_2 = estimated_mm / total_span
+            methods_results.append(ratio_2)
+        
+        # METODO 3: Altura de dientes
+        heights = [y2 - y1 for _, y1, _, y2 in boxes]
+        avg_height_px = np.mean(heights)
+        
+        if 60 <= avg_height_px <= 250:
+            tooth_height_ref = 24.0
+            ratio_3 = tooth_height_ref / avg_height_px
+            methods_results.append(ratio_3)
+        
+        # COMBINACION DE METODOS
+        if methods_results:
+            methods_array = np.array(methods_results)
+            
+            Q1 = np.percentile(methods_array, 25)
+            Q3 = np.percentile(methods_array, 75)
+            IQR = Q3 - Q1
+            lower_bound = Q1 - 1.5 * IQR
+            upper_bound = Q3 + 1.5 * IQR
+            
+            valid_methods = methods_array[
+                (methods_array >= lower_bound) & 
+                (methods_array <= upper_bound)
+            ]
+            
+            if len(valid_methods) > 0:
+                weights = [1.0] * len(valid_methods)
+                for i, ratio in enumerate(valid_methods):
+                    if 0.06 <= ratio <= 0.15:
+                        weights[i] = 1.5
+                
+                final_ratio = np.average(valid_methods, weights=weights)
+            else:
+                final_ratio = np.mean(methods_array)
+            
+            if 0.05 <= final_ratio <= 0.2:
+                logger.info(f"Calibracion final: {final_ratio:.4f} mm/px")
+                return final_ratio
+        
+        # FALLBACK
+        if img_width > 2000:
+            return 0.06
+        elif img_width > 1200:
+            return 0.08
+        else:
+            return 0.12
+
+# --- DETECCION DE PUNTOS ANATOMICOS MEJORADA ---
+def detect_cej_precise(img: np.ndarray, box: Tuple[int, int, int, int]) -> Dict:
+    """
+    Deteccion precisa del CEJ para diagnostico de periodontitis
+    """
+    x1, y1, x2, y2 = box
+    tooth_region = img[y1:y2, x1:x2]
+    
+    if tooth_region.size == 0:
+        return {'y': y1 + int((y2 - y1) * 0.3), 'confidence': 0.2}
+    
+    # Convertir a escala de grises si es necesario
+    if len(tooth_region.shape) == 3:
+        tooth_region = cv2.cvtColor(tooth_region, cv2.COLOR_BGR2GRAY)
+    
+    h, w = tooth_region.shape
+    
+    # REGLA CLINICA: CEJ esta en el tercio cervical del diente
+    search_height = int(h * 0.4)  # 40% superior
+    search_region = tooth_region[:search_height, :]
+    
+    if search_region.size == 0:
+        return {'y': y1 + int(h * 0.25), 'confidence': 0.1}
+    
+    # MEJORA DE CONTRASTE para mejor deteccion
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    enhanced = clahe.apply(search_region)
+    
+    # FILTRADO para reducir ruido
+    filtered = cv2.medianBlur(enhanced, 5)
+    
+    candidates = []
+    
+    # METODO 1: Gradiente vertical (borde CEJ)
+    grad_y = cv2.Sobel(filtered, cv2.CV_64F, 0, 1, ksize=5)
+    grad_y_abs = np.abs(grad_y)
+    
+    # Perfil de gradiente promedio
+    grad_profile = np.mean(grad_y_abs, axis=1)
+    grad_smooth = ndimage.gaussian_filter1d(grad_profile, sigma=2)
+    
+    # Buscar picos de gradiente (bordes horizontales)
+    peaks, properties = find_peaks(grad_smooth, height=np.max(grad_smooth)*0.2, distance=5)
+    
+    for peak in peaks[:2]:
+        if peak < len(grad_smooth):
+            confidence = properties['peak_heights'][list(peaks).index(peak)] / np.max(grad_smooth)
+            candidates.append({
+                'y': y1 + peak, 
+                'confidence': confidence * 0.6,
+                'method': 'gradient'
+            })
+    
+    # METODO 2: Cambio de intensidad (transicion esmalte-cemento)
+    intensity_profile = np.mean(filtered, axis=1)
+    intensity_smooth = ndimage.gaussian_filter1d(intensity_profile, sigma=3)
+    
+    # Buscar puntos de inflexion en la intensidad
+    gradient = np.gradient(intensity_smooth)
+    gradient_abs = np.abs(gradient)
+    
+    grad_peaks, _ = find_peaks(gradient_abs, height=np.max(gradient_abs)*0.3, distance=5)
+    
+    for peak in grad_peaks[:2]:
+        if peak < len(gradient_abs):
+            confidence = gradient_abs[peak] / np.max(gradient_abs)
+            candidates.append({
+                'y': y1 + peak, 
+                'confidence': confidence * 0.4,
+                'method': 'intensity'
+            })
+    
+    # SELECCION DEL MEJOR CANDIDATO
+    if candidates:
+        # Priorizar candidatos con mayor confianza
+        candidates.sort(key=lambda x: x['confidence'], reverse=True)
+        best_candidate = candidates[0]
+        
+        # VALIDACION ANATOMICA: CEJ debe estar en tercio cervical
+        relative_position = (best_candidate['y'] - y1) / h
+        if 0.1 <= relative_position <= 0.4:  # Rango anatomico real
+            return best_candidate
+        else:
+            # Ajustar a posicion anatomica si esta fuera de rango
+            anatomical_y = y1 + int(h * 0.25)
+            return {'y': anatomical_y, 'confidence': best_candidate['confidence'] * 0.7}
+    
+    # FALLBACK: Posicion anatomica estandar
+    return {'y': y1 + int(h * 0.25), 'confidence': 0.15}
+
+def detect_bone_crest_precise(img: np.ndarray, box: Tuple[int, int, int, int], cej_y: int) -> Dict:
+    """
+    Deteccion precisa de la cresta alveolar para periodontitis
+    """
+    x1, y1, x2, y2 = box
+    
+    # REGLA CLINICA: Cresta osea esta 1.5-3mm apical al CEJ en salud
+    # En periodontitis, puede estar mas apical
+    search_start = cej_y + int((y2 - cej_y) * 0.2)  # 20% debajo del CEJ
+    search_end = min(y2, search_start + int((y2 - y1) * 0.6))  # 60% del diente restante
+    
+    if search_start >= search_end:
+        return {'y': cej_y + 30, 'confidence': 0.1}
+    
+    search_region = img[search_start:search_end, x1:x2]
+    
+    if search_region.size == 0:
+        return {'y': search_start + 20, 'confidence': 0.1}
+    
+    # Preprocesamiento
+    if len(search_region.shape) == 3:
+        search_region = cv2.cvtColor(search_region, cv2.COLOR_BGR2GRAY)
+    
+    h, w = search_region.shape
+    
+    # Mejora de contraste
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    enhanced = clahe.apply(search_region)
+    
+    candidates = []
+    
+    # METODO 1: Deteccion de bordes horizontales (cresta osea)
+    edges = cv2.Canny(enhanced, 40, 120)
+    
+    # Realce de lineas horizontales
+    kernel_h = cv2.getStructuringElement(cv2.MORPH_RECT, (30, 1))
+    horizontal_lines = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel_h)
+    
+    # Perfil de lineas horizontales
+    line_profile = np.sum(horizontal_lines, axis=1)
+    line_smooth = ndimage.gaussian_filter1d(line_profile, sigma=2)
+    
+    peaks, properties = find_peaks(line_smooth, height=w*0.1, distance=8)
+    
+    for peak in peaks[:3]:
+        confidence = properties['peak_heights'][list(peaks).index(peak)] / (w + 1e-6)
+        candidates.append({
+            'y': search_start + peak,
+            'confidence': confidence * 0.7,
+            'method': 'edges'
+        })
+    
+    # METODO 2: Cambio de densidad osea
+    intensity_profile = np.mean(enhanced, axis=1)
+    intensity_smooth = ndimage.gaussian_filter1d(intensity_profile, sigma=3)
+    
+    # La cresta osea suele tener mayor densidad (mas brillante)
+    int_peaks, _ = find_peaks(intensity_smooth, distance=8)
+    
+    for peak in int_peaks[:2]:
+        if peak < len(intensity_smooth):
+            confidence = intensity_smooth[peak] / np.max(intensity_smooth)
+            candidates.append({
+                'y': search_start + peak,
+                'confidence': confidence * 0.5,
+                'method': 'density'
+            })
+    
+    # SELECCION DEL MEJOR CANDIDATO
+    if candidates:
+        candidates.sort(key=lambda x: x['confidence'], reverse=True)
+        best_candidate = candidates[0]
+        
+        # VALIDACION: Cresta osea debe estar debajo del CEJ
+        if best_candidate['y'] > cej_y + 10:  # Minimo 10px debajo del CEJ
+            return best_candidate
+        else:
+            # Ajustar si esta demasiado cerca del CEJ
+            adjusted_y = cej_y + 20
+            return {'y': adjusted_y, 'confidence': best_candidate['confidence'] * 0.6}
+    
+    # FALLBACK: Posicion basada en anatomia
+    return {'y': search_start + int(h * 0.3), 'confidence': 0.1}
+
+def calculate_periodontal_bone_loss(cej_y: int, bone_crest_y: int, mm_per_pixel: float,
+                                   cej_confidence: float, bone_confidence: float,
+                                   tooth_height: int) -> Dict:
+    """
+    Calculo preciso de perdida osea para diagnostico de periodontitis
+    Segun criterios clinicos internacionales
+    """
+    # CALCULO DE DISTANCIA ABSOLUTA
+    pixel_distance = bone_crest_y - cej_y  # Positiva siempre
+    
+    # VALIDACION: La cresta osea debe estar apical al CEJ
+    if pixel_distance < 0:
+        pixel_distance = abs(pixel_distance)
+        # Penalizar confianza si la relacion es inversa
+        cej_confidence *= 0.5
+        bone_confidence *= 0.5
+    
+    mm_distance = pixel_distance * mm_per_pixel
+    
+    # CALCULO DE PERDIDA RELATIVA (importante para diagnostico)
+    total_tooth_height_px = tooth_height
+    loss_percentage = (pixel_distance / total_tooth_height_px) * 100 if total_tooth_height_px > 0 else 0
+    
+    # CLASIFICACION SEGUN CRITERIOS DE PERIODONTITIS
+    if mm_distance < 2:
+        severity = "Salud"
+        clinical_significance = "Sin perdida osea significativa"
+        color = (0, 200, 0)  # Verde
+    elif mm_distance < 4:
+        severity = "Gingivitis"
+        clinical_significance = "Inflamacion sin perdida de insercion"
+        color = (255, 255, 0)  # Amarillo
+    elif mm_distance < 6:
+        severity = "Periodontitis Leve"
+        clinical_significance = "Perdida osea inicial"
+        color = (255, 165, 0)  # Naranja
+    elif mm_distance < 8:
+        severity = "Periodontitis Moderada"
+        clinical_significance = "Perdida osea moderada"
+        color = (255, 100, 0)  # Naranja-rojo
+    else:
+        severity = "Periodontitis Severa"
+        clinical_significance = "Perdida osea avanzada"
+        color = (255, 0, 0)  # Rojo
+    
+    # CALIDAD DE MEDICION
+    avg_confidence = (cej_confidence + bone_confidence) / 2
+    if avg_confidence > 0.7:
+        quality = "Alta"
+    elif avg_confidence > 0.4:
+        quality = "Media"
+    else:
+        quality = "Baja"
+    
+    # MARGEN DE ERROR
+    error_margin = mm_distance * (1 - avg_confidence) * 0.2
+    
+    return {
+        'mm_distance': round(mm_distance, 2),
+        'pixel_distance': pixel_distance,
+        'loss_percentage': round(loss_percentage, 1),
+        'severity': severity,
+        'clinical_significance': clinical_significance,
+        'quality': quality,
+        'confidence': round(avg_confidence, 2),
+        'error_margin_mm': round(error_margin, 2),
+        'color': color,
+        'cej_confidence': round(cej_confidence, 2),
+        'bone_confidence': round(bone_confidence, 2)
+    }
+
+# --- VISUALIZACION MEJORADA ---
+def draw_simple_box(img: np.ndarray, box: Tuple[int, int, int, int], color: Tuple[int, int, int], 
+                    label: str, confidence: float):
+    """Dibuja un cuadro simple con solo el numero"""
+    x1, y1, x2, y2 = box
+    
+    thickness = 2
+    cv2.rectangle(img, (x1, y1), (x2, y2), color, thickness)
+    
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    text_size = cv2.getTextSize(label, font, 0.7, 2)[0]
+    
+    label_bg_height = text_size[1] + 8
+    label_bg_width = text_size[0] + 12
+    
+    if len(label) > 1:
+        label_bg_width += 10
+    
+    cv2.rectangle(img, (x1, y1 - label_bg_height), 
+                 (x1 + label_bg_width, y1), color, -1)
+    
+    cv2.rectangle(img, (x1, y1 - label_bg_height), 
+                 (x1 + label_bg_width, y1), (255, 255, 255), 1)
+    
+    text_x = x1 + (label_bg_width - text_size[0]) // 2
+    cv2.putText(img, label, (text_x, y1 - 6), font, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
+
+def create_modern_panel(width: int, height: int) -> np.ndarray:
+    """Crea panel moderno con gradiente sutil"""
+    panel = np.zeros((height, width, 3), dtype=np.uint8)
+    
+    for i in range(height):
+        intensity = int(245 - (i / height) * 15)
+        panel[i] = (intensity, intensity, intensity)
+    
+    return panel
+
+def draw_text_with_shadow(img: np.ndarray, text: str, pos: Tuple[int, int], 
+                         font_scale: float = 0.7, color: Tuple[int, int, int] = (40, 40, 40),
+                         thickness: int = 2):
+    """Dibuja texto con sombra para mejor legibilidad"""
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    
+    cv2.putText(img, text, (pos[0] + 2, pos[1] + 2), font, font_scale, (200, 200, 200), thickness, cv2.LINE_AA)
+    cv2.putText(img, text, pos, font, font_scale, color, thickness, cv2.LINE_AA)
+
+# --- ENDPOINTS ---
+@app.get("/")
+def read_root():
+    return {
+        "status": "Advanced Dental Bone Loss Detection API",
+        "version": "6.0.0",
+        "features": [
+            "Diagnostico de periodontitis preciso",
+            "Clasificacion segun criterios clinicos",
+            "Mediciones en mm y porcentaje",
+            "Evaluacion de calidad y confianza"
+        ]
+    }
+
+@app.post("/predict")
+async def predict(file: UploadFile = File(...)):
+    if not predictor:
+        raise HTTPException(status_code=503, detail="Modelo no cargado. Verifica los logs del servidor.")
+
+    try:
+        contents = await file.read()
+        img_array = np.frombuffer(contents, np.uint8)
+        original_img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        
+        if original_img is None:
+            raise HTTPException(status_code=400, detail="Archivo de imagen invalido.")
+        
+        height, width = original_img.shape[:2]
+        
+        target_width = 1400
+        if width != target_width:
+            scale_factor = target_width / width
+            new_height = int(height * scale_factor)
+            working_img = cv2.resize(original_img, (target_width, new_height), 
+                                   interpolation=cv2.INTER_LANCZOS4)
+        else:
+            working_img = original_img.copy()
+        
+        height, width = working_img.shape[:2]
+        
+        enhanced_img = cv2.cvtColor(working_img, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        enhanced_img = clahe.apply(enhanced_img)
+        processed_img = cv2.cvtColor(enhanced_img, cv2.COLOR_GRAY2BGR)
+        
+        logger.info("Ejecutando prediccion...")
+        outputs = predictor(processed_img)
+        instances = outputs["instances"].to("cpu")
+        boxes = instances.pred_boxes.tensor.numpy()
+        scores = instances.scores.numpy() if hasattr(instances, 'scores') else np.ones(len(boxes))
+        
+        logger.info(f"Detectados {len(boxes)} dientes")
+        
+        if len(boxes) == 0:
+            panel_width = 500
+            final_height = max(height, 700)
+            final_image = create_modern_panel(width + panel_width, final_height)
+            final_image[0:height, 0:width] = working_img
+            
+            draw_text_with_shadow(final_image, "ANALISIS DENTAL", 
+                                (width + 80, 100), 1.3, (30, 70, 140), 3)
+            
+            cv2.line(final_image, (width + 50, 130), (width + panel_width - 50, 130), 
+                    (30, 70, 140), 2)
+            
+            draw_text_with_shadow(final_image, "No se detectaron dientes", 
+                                (width + 90, height // 2 - 30), 0.9, (200, 60, 60), 2)
+            draw_text_with_shadow(final_image, "en la radiografia", 
+                                (width + 120, height // 2 + 10), 0.7, (100, 100, 100), 2)
+            
+            _, img_encoded = cv2.imencode(".jpg", final_image, 
+                                        [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            return StreamingResponse(io.BytesIO(img_encoded.tobytes()), media_type="image/jpeg")
+        
+        sorted_indices = np.argsort(boxes[:, 0])
+        boxes = boxes[sorted_indices]
+        scores = scores[sorted_indices]
+        
+        mm_per_pixel = DentalCalibration.calculate_precise_ratio(boxes, width)
+        logger.info(f"Calibracion: {mm_per_pixel:.4f} mm/pixel")
+        
+        annotated_img = working_img.copy()
+        measurements = []
+        vertical_midpoint = height * 0.5
+        
+        for i, (box, score) in enumerate(zip(boxes, scores)):
+            x1, y1, x2, y2 = map(int, box)
+            
+            if (x2 - x1) < 30 or (y2 - y1) < 50:
+                logger.warning(f"Diente {i+1} descartado por dimensiones pequenas")
+                continue
+            
+            tooth_height = y2 - y1
+            
+            cej_result = detect_cej_precise(processed_img, (x1, y1, x2, y2))
+            cej_y = cej_result['y']
+            cej_confidence = cej_result['confidence']
+            
+            bone_result = detect_bone_crest_precise(processed_img, (x1, y1, x2, y2), cej_y)
+            bone_crest_y = bone_result['y']
+            bone_confidence = bone_result['confidence']
+            
+            loss_data = calculate_periodontal_bone_loss(
+                cej_y, bone_crest_y, mm_per_pixel,
+                cej_confidence, bone_confidence, tooth_height
+            )
+            
+            box_center_y = (y1 + y2) / 2
+            jaw = "Superior" if box_center_y < vertical_midpoint else "Inferior"
+            
+            measurements.append({
+                'tooth_number': i + 1,
+                'jaw': jaw,
+                'mm_distance': loss_data['mm_distance'],
+                'loss_percentage': loss_data['loss_percentage'],
+                'severity': loss_data['severity'],
+                'clinical_significance': loss_data['clinical_significance'],
+                'quality': loss_data['quality'],
+                'confidence': loss_data['confidence'],
+                'color': loss_data['color'],
+                'cej_y': cej_y,
+                'bone_crest_y': bone_crest_y,
+                'cej_confidence': loss_data['cej_confidence'],
+                'bone_confidence': loss_data['bone_confidence']
+            })
+            
+            color = MODERN_COLORS[i % len(MODERN_COLORS)]
+            draw_simple_box(annotated_img, (x1, y1, x2, y2), color, str(i+1), score)
+        
+        logger.info(f"Procesados {len(measurements)} dientes validos")
+        
+        panel_width = 550
+        final_height = max(height, 800)
+        final_image = create_modern_panel(width + panel_width, final_height)
+        final_image[0:height, 0:width] = annotated_img
+        
+        panel_x = width + 35
+        current_y = 60
+        
+        draw_text_with_shadow(final_image, "DIAGNOSTICO PERIODONTAL", 
+                            (panel_x, current_y), 1.1, (30, 70, 140), 3)
+        
+        cv2.line(final_image, (panel_x, current_y + 15), 
+                (width + panel_width - 40, current_y + 15), (30, 70, 140), 2)
+        
+        current_y += 50
+        
+        draw_text_with_shadow(final_image, f"Dientes analizados: {len(measurements)}", 
+                            (panel_x, current_y), 0.65, (60, 60, 60), 2)
+        draw_text_with_shadow(final_image, f"Calibracion: {mm_per_pixel:.4f} mm/px", 
+                            (panel_x, current_y + 25), 0.6, (80, 80, 80), 1)
+        
+        current_y += 60
+        
+        draw_text_with_shadow(final_image, "RESULTADOS POR DIENTE:", 
+                            (panel_x, current_y), 0.8, (40, 40, 40), 2)
+        
+        current_y += 35
+        
+        for i, data in enumerate(measurements):
+            if current_y > final_height - 200:
+                break
+            
+            color = data['color']
+            
+            cv2.rectangle(final_image, (panel_x, current_y - 22), 
+                        (panel_x + 8, current_y - 2), color, -1)
+            
+            tooth_info = f"Diente {data['tooth_number']}"
+            draw_text_with_shadow(final_image, tooth_info, 
+                                (panel_x + 18, current_y - 5), 0.6, (40, 40, 40), 2)
+            
+            measurement_text = f"{data['mm_distance']} mm ({data['loss_percentage']}%)"
+            draw_text_with_shadow(final_image, measurement_text, 
+                                (panel_x + 18, current_y + 15), 0.55, (70, 70, 70), 1)
+            
+            severity_text = f"{data['severity']}"
+            draw_text_with_shadow(final_image, severity_text, 
+                                (panel_x + 200, current_y + 5), 0.5, color, 1)
+            
+            quality_text = f"Calidad: {data['quality']}"
+            draw_text_with_shadow(final_image, quality_text, 
+                                (panel_x + 320, current_y + 5), 0.45, (100, 100, 100), 1)
+            
+            current_y += 45
+        
+        current_y += 20
+        
+        if current_y < final_height - 150:
+            cv2.line(final_image, (panel_x, current_y), 
+                    (width + panel_width - 40, current_y), (180, 180, 180), 1)
+            current_y += 25
+            
+            draw_text_with_shadow(final_image, "RESUMEN CLINICO:", 
+                                (panel_x, current_y), 0.8, (40, 40, 40), 2)
+            current_y += 35
+            
+            severities = {}
+            for m in measurements:
+                sev = m['severity']
+                severities[sev] = severities.get(sev, 0) + 1
+            
+            for severity, count in severities.items():
+                if severity == "Salud":
+                    color = (0, 200, 0)
+                elif "Leve" in severity:
+                    color = (255, 165, 0)
+                elif "Moderada" in severity:
+                    color = (255, 100, 0)
+                else:
+                    color = (255, 0, 0)
+                
+                draw_text_with_shadow(final_image, f"{severity}: {count} dientes", 
+                                    (panel_x + 10, current_y), 0.6, color, 1)
+                current_y += 25
+            
+            periodontitis_cases = sum(1 for m in measurements if "Periodontitis" in m['severity'])
+            if periodontitis_cases > 0:
+                current_y += 10
+                draw_text_with_shadow(final_image, f"*** {periodontitis_cases} dientes con periodontitis ***", 
+                                    (panel_x, current_y), 0.65, (200, 0, 0), 2)
+        
+        footer_y = final_height - 20
+        footer_text = f"Sistema de Diagnostico Periodontal v6.0 | {len(measurements)} dientes analizados"
+        draw_text_with_shadow(final_image, footer_text, 
+                            (panel_x, footer_y), 0.45, (120, 120, 120), 1)
+        
+        _, img_encoded = cv2.imencode(".jpg", final_image, 
+                                     [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+        
+        logger.info("Diagnostico periodontal completado")
+        return StreamingResponse(io.BytesIO(img_encoded.tobytes()), media_type="image/jpeg")
+    
+    except Exception as e:
+        logger.error(f"Error durante el diagnostico: {traceback.format_exc()}")
+        raise HTTPException(status_code=500, 
+                          detail=f"Error interno durante el analisis: {str(e)}")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

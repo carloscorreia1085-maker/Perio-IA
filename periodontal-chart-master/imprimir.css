@@ -1,0 +1,96 @@
+/* imprimir.css - VERSIÓN CORREGIDA PARA MOSTRAR TODO */
+
+/* Configuración general de la página para que quepa mejor */
+@page {
+  size: A4 landscape;
+  /* Orientación horizontal */
+  margin: 0;
+  /* Esto oculta los encabezados y pies de página predeterminados */
+}
+
+body {
+  background: none !important;
+  color: black !important;
+  font-size: 8pt;
+  /* Un poco más pequeño para que todo encaje */
+  margin: 1cm;
+  /* Margen de contenido para compensar el margen de página 0 */
+}
+
+/* Ocultar elementos que NO queremos en el PDF (botones, inputs innecesarios, etc.) */
+#tabla-titulo img,
+#datos-personales a,
+hr,
+.google-visualization-tooltip {
+  display: none !important;
+}
+
+/* Asegurar que los contenedores principales sean visibles y ocupen todo el ancho */
+#contenido,
+#wrapper {
+  width: 100% !important;
+  box-shadow: none !important;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Estilos para que las tablas se vean bien */
+table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  page-break-inside: auto;
+  /* Evita cortes extraños en las tablas */
+}
+
+tr,
+td {
+  page-break-inside: avoid;
+  page-break-after: auto;
+}
+
+td.borde,
+td.titulo {
+  border: 1px solid #999 !important;
+  padding: 1px;
+}
+
+/*
+ * LA PARTE MÁS IMPORTANTE:
+ * Forzar la impresión de imágenes y colores de fondo.
+ * Esto se aplica a los dientes, furcas, placa, sangrado, etc.
+*/
+div[id^="diente"],
+div[id^="furca"],
+div[id^="s"],
+div[id^="p"],
+div[id^="f"] {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Asegurar que los gráficos de Google (líneas de sondaje) sean visibles */
+div[id^="visualization"],
+svg {
+  display: block !important;
+  visibility: visible !important;
+}
+
+/* Mostramos los inputs de texto como texto plano sin borde */
+input[type="text"] {
+  border: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  /* Imprimimos el valor del input como si fuera texto */
+  -moz-appearance: textfield-multiline;
+  -webkit-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Aseguramos que los divs de sangrado, placa y furca tengan tamaño */
+div[id^="s"]>div,
+div[id^="p"]>div,
+div[id^="f"]>div {
+  display: inline-block !important;
+  visibility: visible !important;
+}

@@ -1,0 +1,291 @@
+<?php
+require_once('tcpdf/tcpdf.php');
+include 'conexion.php';
+
+// Validaciones
+if (!isset($_GET['id_paciente'])) {
+    die('<div style="font-family:sans-serif; text-align:center; padding:50px; color:#e74c3c;">Error: ID de paciente no proporcionado.</div>');
+}
+
+$id_paciente = $conn->real_escape_string($_GET['id_paciente']);
+
+// 1. Obtener Datos
+$sql_paciente = "SELECT * FROM paciente WHERE id_paciente = '$id_paciente'";
+$result_paciente = $conn->query($sql_paciente);
+
+if (!$result_paciente || $result_paciente->num_rows == 0) {
+    die('<div style="font-family:sans-serif; text-align:center; padding:50px; color:#e74c3c;">Error: Paciente no encontrado.</div>');
+}
+
+$paciente = $result_paciente->fetch_assoc();
+
+// Calcular Edad
+$edad_str = 'N/A';
+if (!empty($paciente['fecha_nacimiento'])) {
+    $fn = new DateTime($paciente['fecha_nacimiento']);
+    $hoy = new DateTime();
+    $edad_str = $hoy->diff($fn)->y . ' años';
+}
+
+// 2. Obtener Diagnósticos
+$sql_diagnosticos = "SELECT d.*, r.ruta_archivo 
+                     FROM diagnostico d 
+                     LEFT JOIN radiografia r ON d.id_radiografia = r.id_radiografia 
+                     WHERE d.id_paciente = '$id_paciente' 
+                     ORDER BY d.fecha_diagnostico DESC";
+$result_diagnosticos = $conn->query($sql_diagnosticos);
+
+// --- CLASE PDF PERSONALIZADA (ESTILO "MEDICAL PRO") ---
+class MedicalReportPDF extends TCPDF {
+    
+    public function Header() {
+        // Franja Lateral Decorativa (Izquierda)
+        // $this->Rect(0, 0, 8, 297, 'F', array(), array(0, 74, 153));
+        
+        // Cabecera Azul Profundo
+        $this->Rect(0, 0, 210, 45, 'F', array(), array(0, 74, 153)); // #004a99 Azul Médico
+        
+        // Logo o Icono Simulado (Cruz Médica Blanca)
+        $this->SetFillColor(255,255,255);
+        $this->Rect(15, 12, 6, 18, 'F');
+        $this->Rect(9, 18, 18, 6, 'F');
+        
+        // Título
+        $this->SetFont('helvetica', 'B', 24);
+        $this->SetTextColor(255, 255, 255);
+        $this->SetXY(35, 12);
+        $this->Cell(0, 10, 'INFORME CLÍNICO & IMAGENOLOGÍA', 0, 1, 'L');
+        
+        // Subtítulo
+        $this->SetFont('helvetica', '', 11);
+        $this->SetXY(35, 22);
+        $this->Cell(0, 10, 'UNIDAD DE DIAGNÓSTICO PERIODONTAL', 0, 1, 'L');
+        
+        // ID Reporte / Fecha (Derecha)
+        $this->SetFont('helvetica', 'B', 10);
+        $this->SetXY(140, 32);
+        $this->Cell(55, 6, 'FECHA: ' . date('d/m/Y'), 0, 0, 'R');
+    }
+
+    public function Footer() {
+        // Pie de página limpio
+        $this->SetY(-15);
+        $this->SetFont('helvetica', 'I', 8);
+        $this->SetTextColor(100, 100, 100);
+        $this->Cell(0, 10, 'Este documento es un reporte generado electrónicamente | Página '.$this->getAliasNumPage().'/'.$this->getAliasNbPages(), 0, 0, 'C');
+        
+        // Línea azul inferior
+        $this->Rect(0, 295, 210, 2, 'F', array(), array(0, 74, 153));
+    }
+}
+
+// Configuración PDF
+$pdf = new MedicalReportPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->SetCreator('Sistema Periodontal');
+$pdf->SetAuthor('Clínica Dental');
+$pdf->SetTitle('Reporte - ' . $paciente['nombre_paciente']);
+$pdf->SetMargins(15, 50, 15); // Margen superior alto para la cabecera
+$pdf->SetHeaderMargin(0);
+$pdf->SetFooterMargin(15);
+$pdf->SetAutoPageBreak(TRUE, 20);
+$pdf->AddPage();
+
+// --- ESTILOS VISUALES ---
+$color_blue = '#004a99';
+$color_light_blue = '#eef5fb';
+$color_gray_bg = '#f8f9fa';
+$color_text_main = '#2c3e50';
+$color_text_label = '#5d6d7e';
+
+// ============================================
+// 1. FICHA DEL PACIENTE (DISEÑO HORIZONTAL LIMPIO)
+// ============================================
+
+// Título Sección
+$html = '
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+        <td style="border-bottom: 2px solid '.$color_blue.'; pb:5px;">
+            <span style="color:'.$color_blue.'; font-size:14pt; font-weight:bold;">DATOS DEL PACIENTE</span>
+        </td>
+    </tr>
+</table>
+<br>';
+
+// Contenedor Datos
+$html .= '<table border="0" cellpadding="5" cellspacing="0" width="100%">
+    <tr>
+        <!-- FOTO GRANDE Y NITIDA -->
+        <td width="25%" align="center" style="vertical-align: middle;">';
+if (!empty($paciente['fotografia_paciente'])) {
+    $img_base64 = base64_encode($paciente['fotografia_paciente']);
+    // Imagen con borde azul suave
+    $html .= '<img src="data:image/jpeg;base64,' . $img_base64 . '" style="border:1px solid #d6eaf8; padding:3px; height:140px; width:auto; max-width:130px;">';
+} else {
+    $html .= '<div style="width:130px; height:150px; border:1px solid #eee; background-color:#fbfbfb; color:#ccc; text-align:center; line-height:150px;">FOTO</div>';
+}
+$html .= '</td>';
+
+// -- DATOS (Tabla Zebra Stripes) --
+$html .= '<td width="5%"></td>
+        <td width="70%">
+            <div style="font-size:20pt; font-weight:bold; color:'.$color_blue.'; margin-bottom:10px;">' 
+                . mb_strtoupper($paciente['nombre_paciente'] . ' ' . $paciente['apellido_paciente'], 'UTF-8') . 
+            '</div>
+            <table cellpadding="6" cellspacing="0" border="0" width="100%" style="font-size:10pt;">
+                <tr style="background-color:'.$color_light_blue.';">
+                    <td width="30%" style="font-weight:bold; color:'.$color_text_label.';">CÉDULA:</td>
+                    <td width="70%" style="color:'.$color_text_main.';">'.$paciente['cedula_paciente'].'</td>
+                </tr>
+                <tr>
+                    <td style="font-weight:bold; color:'.$color_text_label.';">EDAD ACTUAL:</td>
+                    <td style="color:'.$color_text_main.';">'.$edad_str.'</td>
+                </tr>
+                <tr style="background-color:'.$color_light_blue.';">
+                    <td style="font-weight:bold; color:'.$color_text_label.';">FECHA NACIMIENTO:</td>
+                    <td style="color:'.$color_text_main.';">'.(new DateTime($paciente['fecha_nacimiento']))->format('d/m/Y').'</td>
+                </tr>
+                <tr>
+                    <td style="font-weight:bold; color:'.$color_text_label.';">GÉNERO:</td>
+                    <td style="color:'.$color_text_main.';">'.$paciente['genero'].'</td>
+                </tr>
+                <tr style="background-color:'.$color_light_blue.';">
+                    <td style="font-weight:bold; color:'.$color_text_label.';">CONTACTO:</td>
+                    <td style="color:'.$color_text_main.';">'.$paciente['telefono_paciente'].'</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>';
+
+$pdf->writeHTML($html, true, false, true, false, '');
+
+// ============================================
+// 2. HISTORIAL MÉDICO (BARRA INFORMATIVA)
+// ============================================
+$html = '<br><br>
+<table border="0" cellpadding="10" cellspacing="5" width="100%" style="background-color:'.$color_gray_bg.'; border-left: 5px solid '.$color_blue.';">
+    <tr>
+        <td width="33%">
+            <span style="font-size:9pt; font-weight:bold; color:'.$color_blue.';">CONDICIÓN DIABETES</span><br>
+            <span style="font-size:11pt; color:'.$color_text_main.';">'.strtoupper($paciente['diabetes_paciente'] ?? 'NO').'</span>
+        </td>
+        <td width="33%">
+            <span style="font-size:9pt; font-weight:bold; color:'.$color_blue.';">HÁBITO TABAQUICO</span><br>
+            <span style="font-size:11pt; color:'.$color_text_main.';">'.strtoupper($paciente['fumador_paciente'] ?? 'NO').'</span>
+        </td>
+        <td width="34%">
+            <span style="font-size:9pt; font-weight:bold; color:'.$color_blue.';">ALERGIAS CONOCIDAS</span><br>
+            <span style="font-size:11pt; color:'.$color_text_main.';">'.ucfirst($paciente['alergias_paciente'] ?? 'Ninguna').'</span>
+        </td>
+    </tr>
+</table>';
+
+$pdf->writeHTML($html, true, false, true, false, '');
+
+
+// ============================================
+// 3. IMAGENOLOGÍA Y DIAGNÓSTICOS (LAYOUT VERTICAL GRANDE)
+// ============================================
+
+// Nueva página si hay diagnósticos para empezar limpio
+if ($result_diagnosticos->num_rows > 0) {
+    $pdf->AddPage();
+    
+    // Título Grande
+    $html = '
+    <div style="background-color:'.$color_blue.'; color:#fff; font-size:16pt; font-weight:bold; padding:10px; text-align:center; border-radius:4px;">
+        ESTUDIO RADIOGRÁFICO Y DIAGNÓSTICO
+    </div>
+    <br><br>';
+    $pdf->writeHTML($html, true, false, true, false, '');
+    
+    // --- ESTILOS MEJORADOS ---
+    $style_card_border = '1px solid #d1d8dd';
+    $style_card_bg = '#ffffff';
+    $style_header_bg = '#f4f6f9';
+    $style_header_text_color = '#004a99';
+    
+    while ($diag = $result_diagnosticos->fetch_assoc()) {
+        $fecha_diag = new DateTime($diag['fecha_diagnostico']);
+        
+        // Contenedor Principal del Diagnóstico (estilo tarjeta con sombra simulada por borde)
+        // Usamos una tabla contenedora con borde suave
+        $html_diagnosis = '
+        <table cellpadding="0" cellspacing="0" border="0" width="100%">
+            <tr>
+                <td style="border: '.$style_card_border.'; background-color: '.$style_card_bg.'; border-radius: 5px;">
+                    
+                    <!-- 1. Encabezado de la Tarjeta (Gris muy suave o Azul muy claro) -->
+                    <table cellpadding="10" cellspacing="0" border="0" width="100%" style="border-bottom: 2px solid '.$color_blue.'; background-color: '.$style_header_bg.';">
+                        <tr>
+                            <td width="70%" style="vertical-align: middle;">
+                                <span style="font-size:12pt; font-weight:bold; color:'.$style_header_text_color.';">DIAGNÓSTICO CLÍNICO #'.$diag['id_diagnostico'].'</span>
+                            </td>
+                            <td width="30%" align="right" style="vertical-align: middle;">
+                                <span style="color:#555; font-size:9pt; font-weight:bold;">'.$fecha_diag->format('d/m/Y').'</span><br>
+                                <span style="color:#777; font-size:8pt;">'.$fecha_diag->format('H:i').' hrs</span>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <!-- 2. Contenido descriptivo -->
+                    <table cellpadding="15" cellspacing="0" border="0" width="100%">
+                        <tr>
+                            <td style="color:#333; font-size:10.5pt; line-height:1.7; text-align:justify;">
+                                <b>Detalle del Hallazgo:</b><br>
+                                <span style="color:#444;">'.nl2br(strip_tags($diag['descripcion_diagnostico'])).'</span>
+                            </td>
+                        </tr>
+                    </table>';
+
+        // 3. Sección de Imagen (Si existe)
+        if (!empty($diag['ruta_archivo']) && file_exists($diag['ruta_archivo'])) {
+            $img_path = $diag['ruta_archivo'];
+            
+            $html_diagnosis .= '
+                    <!-- Separador Visual -->
+                    <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                        <tr><td style="border-top:1px dashed #ced6e0;"></td></tr>
+                    </table>
+
+                    <!-- Contenedor Imagen -->
+                    <table cellpadding="10" cellspacing="0" border="0" width="100%" style="background-color: #fbfbfb;">
+                        <tr>
+                            <td>
+                                <span style="font-size:9pt; font-weight:bold; color:'.$color_blue.';">EVIDENCIA RADIOGRÁFICA</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td align="center" style="padding-bottom:15px;">
+                                <img src="'.$img_path.'" style="border:1px solid #bdc3c7; max-width:160mm; height:auto;">
+                            </td>
+                        </tr>
+                    </table>';
+        }
+
+        $html_diagnosis .= '
+                </td>
+            </tr>
+        </table>
+        <br><br>'; // Espacio entre tarjetas
+
+        // Imprimimos el bloque completo
+        $pdf->writeHTML($html_diagnosis, true, false, true, false, '');
+        
+        // Control de salto de página inteligente
+        // Si queda menos de 4cm y la siguiente tarjeta es grande, podría cortarse feo, 
+        // pero writeHTML suele manejarlo bien. Forzamos salto si estamos muy abajo.
+        if ($pdf->GetY() > 250) {
+            $pdf->AddPage();
+        }
+    }
+} else {
+    $pdf->AddPage();
+    $html = '<div style="color:#777; font-size:12pt; text-align:center; padding:50px; border:2px dashed #ddd;">No existen registros de diagnóstico para este paciente.</div>';
+    $pdf->writeHTML($html, true, false, true, false, '');
+}
+
+// Salida
+$pdf->Output('Reporte_Clinico_' . $paciente['cedula_paciente'] . '.pdf', 'I');
+?>

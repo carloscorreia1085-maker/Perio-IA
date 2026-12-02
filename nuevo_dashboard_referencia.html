@@ -1,0 +1,654 @@
+\u003c!DOCTYPE html\u003e
+\u003chtml lang=\"es\"\u003e
+\u003chead\u003e
+    \u003cmeta charset=\"UTF-8\"\u003e
+    \u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"\u003e
+    \u003ctitle\u003eDashboard Mejorado - PerioScan Pro\u003c/title\u003e
+    \u003clink href=\"https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700\u0026display=swap\" rel=\"stylesheet\"\u003e
+    \u003clink rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css\"\u003e
+    \u003clink rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css\"\u003e
+    \u003cscript src=\"https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js\"\u003e\u003c/script\u003e
+\u003c/head\u003e
+\u003cbody\u003e
+
+\u003c!-- ESTE ES EL NUEVO CONTENIDO DEL DASHBOARD --\u003e
+\u003c!-- Copia desde aquí --\u003e
+
+\u003csection class=\"content-panel active\" id=\"dashboard\"\u003e
+    \u003cdiv class=\"welcome-banner\"\u003e
+        \u003cdiv class=\"welcome-text\"\u003e
+            \u003ch3\u003eBienvenido, \u003cspan\u003eDr. Méndez\u003c/span\u003e\u003c/h3\u003e
+            \u003cp class=\"welcome-subtitle\"\u003e\u003ci class=\"fas fa-calendar-alt\"\u003e\u003c/i\u003e \u003cspan id=\"currentDate\"\u003e\u003c/span\u003e\u003c/p\u003e
+        \u003c/div\u003e
+    \u003c/div\u003e
+    
+    \u003c!-- Estadísticas Principales --\u003e
+    \u003cdiv class=\"stats-grid\"\u003e
+        \u003cdiv class=\"stat-card animate__animated animate__fadeInUp\"\u003e
+            \u003cdiv class=\"stat-icon bg-blue\"\u003e
+                \u003ci class=\"fas fa-users\"\u003e\u003c/i\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"stat-info\"\u003e
+                \u003ch4 id=\"totalPacientesCount\"\u003eCargando...\u003c/h4\u003e
+                \u003cp\u003ePacientes Activos\u003c/p\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+        
+        \u003cdiv class=\"stat-card animate__animated animate__fadeInUp\" style=\"animation-delay: 0.1s\"\u003e
+            \u003cdiv class=\"stat-icon bg-green\"\u003e
+                \u003ci class=\"fas fa-file-medical\"\u003e\u003c/i\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"stat-info\"\u003e
+                \u003ch4 id=\"totalDiagnosticosCount\"\u003eCargando...\u003c/h4\u003e 
+                \u003cp\u003eDiagnósticos Realizados\u003c/p\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+        
+        \u003cdiv class=\"stat-card animate__animated animate__fadeInUp\" style=\"animation-delay: 0.2s\"\u003e
+            \u003cdiv class=\"stat-icon bg-orange\"\u003e
+                \u003ci class=\"fas fa-x-ray\"\u003e\u003c/i\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"stat-info\"\u003e
+                \u003ch4 id=\"totalRadiografiasCount\"\u003eCargando...\u003c/h4\u003e 
+                \u003cp\u003eRadiografías Guardadas\u003c/p\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+        
+        \u003cdiv class=\"stat-card animate__animated animate__fadeInUp\" style=\"animation-delay: 0.3s\"\u003e
+            \u003cdiv class=\"stat-icon bg-purple\"\u003e
+                \u003ci class=\"fas fa-teeth\"\u003e\u003c/i\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"stat-info\"\u003e
+                \u003ch4 id=\"totalPeriodontogramasCount\"\u003eCargando...\u003c/h4\u003e 
+                \u003cp\u003ePeriodontogramas\u003c/p\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+    \u003c/div\u003e
+
+    \u003c!-- Gráficos de Diagnósticos --\u003e
+    \u003cdiv class=\"charts-section\"\u003e
+        \u003cdiv class=\"chart-container animate__animated animate__fadeInUp\" style=\"animation-delay: 0.4s\"\u003e
+            \u003cdiv class=\"chart-header\"\u003e
+                \u003ch4\u003e\u003ci class=\"fas fa-chart-line\"\u003e\u003c/i\u003e Diagnósticos por Fecha\u003c/h4\u003e
+                \u003cdiv class=\"chart-filters\"\u003e
+                    \u003cbutton class=\"filter-btn active\" data-period=\"week\"\u003eÚltima Semana\u003c/button\u003e
+                    \u003cbutton class=\"filter-btn\" data-period=\"month\"\u003eÚltimo Mes\u003c/button\u003e
+                    \u003cbutton class=\"filter-btn\" data-period=\"year\"\u003eÚltimo Año\u003c/button\u003e
+                \u003c/div\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"chart-body\"\u003e
+                \u003ccanvas id=\"diagnosticsChart\"\u003e\u003c/canvas\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+
+        \u003cdiv class=\"chart-container animate__animated animate__fadeInUp\" style=\"animation-delay: 0.5s\"\u003e
+            \u003cdiv class=\"chart-header\"\u003e
+                \u003ch4\u003e\u003ci class=\"fas fa-chart-pie\"\u003e\u003c/i\u003e Distribución de Diagnósticos\u003c/h4\u003e
+            \u003c/div\u003e
+            \u003cdiv class=\"chart-body\"\u003e
+                \u003ccanvas id=\"distributionChart\"\u003e\u003c/canvas\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+    \u003c/div\u003e
+
+    \u003c!-- Diagnósticos Recientes --\u003e
+    \u003cdiv class=\"recent-activity animate__animated animate__fadeInUp\" style=\"animation-delay: 0.6s\"\u003e
+        \u003cdiv class=\"activity-header\"\u003e
+            \u003ch4\u003e\u003ci class=\"fas fa-clock\"\u003e\u003c/i\u003e Diagnósticos Recientes\u003c/h4\u003e
+        \u003c/div\u003e
+        \u003cdiv class=\"activity-list\" id=\"recentDiagnosticsList\"\u003e
+            \u003cdiv class=\"loading-state\"\u003e
+                \u003ci class=\"fas fa-spinner fa-spin\"\u003e\u003c/i\u003e
+                \u003cspan\u003eCargando diagnósticos recientes...\u003c/span\u003e
+            \u003c/div\u003e
+        \u003c/div\u003e
+    \u003c/div\u003e
+\u003c/section\u003e
+
+\u003c!-- Hasta aquí --\u003e
+
+\u003c!-- ESTILOS CSS --\u003e
+\u003cstyle\u003e
+    body {
+        font-family: 'Poppins', sans-serif;
+        background: #f7fafc;
+        margin: 0;
+        padding: 20px;
+    }
+
+    .welcome-banner {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 30px;
+        border-radius: 15px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+    }
+
+    .welcome-text h3 {
+        color: white;
+        font-size: 28px;
+        margin: 0 0 10px 0;
+    }
+
+    .welcome-text h3 span {
+        font-weight: 700;
+        color: #ffd700;
+    }
+
+    .welcome-subtitle {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 16px;
+        margin: 0;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .stat-card {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        transition: all 0.3s ease;
+        border-left: 4px solid transparent;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .stat-card:nth-child(1) { border-left-color: #4299e1; }
+    .stat-card:nth-child(2) { border-left-color: #48bb78; }
+    .stat-card:nth-child(3) { border-left-color: #ed8936; }
+    .stat-card:nth-child(4) { border-left-color: #9f7aea; }
+
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        color: white;
+    }
+
+    .stat-icon.bg-blue { background: linear-gradient(135deg, #4299e1, #3182ce); }
+    .stat-icon.bg-green { background: linear-gradient(135deg, #48bb78, #38a169); }
+    .stat-icon.bg-orange { background: linear-gradient(135deg, #ed8936, #dd6b20); }
+    .stat-icon.bg-purple { background: linear-gradient(135deg, #9f7aea, #805ad5); }
+
+    .stat-info h4 {
+        font-size: 32px;
+        font-weight: 700;
+        margin: 0 0 5px 0;
+        color: #2d3748;
+    }
+
+    .stat-info p {
+        font-size: 14px;
+        color: #718096;
+        margin: 0;
+    }
+
+    .charts-section {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .chart-container {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+
+    .chart-header h4 {
+        font-size: 18px;
+        color: #2d3748;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .chart-header h4 i {
+        color: #667eea;
+    }
+
+    .chart-filters {
+        display: flex;
+        gap: 10px;
+    }
+
+    .filter-btn {
+        padding: 8px 16px;
+        border: 2px solid #e2e8f0;
+        background: white;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4a5568;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .filter-btn:hover {
+        border-color: #667eea;
+        color: #667eea;
+    }
+
+    .filter-btn.active {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-color: #667eea;
+        color: white;
+    }
+
+    .chart-body {
+        position: relative;
+        height: 300px;
+    }
+
+    .recent-activity {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    }
+
+    .activity-header {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #e2e8f0;
+    }
+
+    .activity-header h4 {
+        font-size: 18px;
+        color: #2d3748;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .activity-header h4 i {
+        color: #667eea;
+    }
+
+    .activity-list {
+        max-height: 400px;
+        overflow-y: auto;
+    }
+
+    .activity-item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        background: #f7fafc;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .activity-item:hover {
+        background: #edf2f7;
+        transform: translateX(5px);
+    }
+
+    .activity-icon {
+        width: 45px;
+        height: 45px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        color: white;
+        flex-shrink: 0;
+    }
+
+    .activity-icon.periodontitis-severa {
+        background: linear-gradient(135deg, #f56565, #c53030);
+    }
+
+    .activity-icon.periodontitis-moderada {
+        background: linear-gradient(135deg, #ed8936, #dd6b20);
+    }
+
+    .activity-icon.periodontitis-leve {
+        background: linear-gradient(135deg, #ecc94b, #d69e2e);
+    }
+
+    .activity-icon.sin-periodontitis {
+        background: linear-gradient(135deg, #48bb78, #38a169);
+    }
+
+    .activity-info {
+        flex: 1;
+    }
+
+    .activity-info h5 {
+        font-size: 15px;
+        font-weight: 600;
+        color: #2d3748;
+        margin: 0 0 5px 0;
+    }
+
+    .activity-info p {
+        font-size: 13px;
+        color: #718096;
+        margin: 0;
+    }
+
+    .activity-date {
+        font-size: 12px;
+        color: #a0aec0;
+        font-weight: 500;
+    }
+
+    .loading-state, .empty-state, .error-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: #718096;
+    }
+
+    .loading-state i, .empty-state i, .error-state i {
+        font-size: 48px;
+        margin-bottom: 15px;
+        display: block;
+    }
+
+    @media (max-width: 1024px) {
+        .charts-section {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-filters {
+            flex-direction: column;
+        }
+
+        .filter-btn {
+            width: 100%;
+        }
+    }
+\u003c/style\u003e
+
+\u003c!-- JAVASCRIPT --\u003e
+\u003cscript\u003e
+document.addEventListener('DOMContentLoaded', function() {
+    // Mostrar fecha actual
+    const currentDateEl = document.getElementById('currentDate');
+    if (currentDateEl) {
+        const today = new Date();
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        currentDateEl.textContent = today.toLocaleDateString('es-ES', options);
+    }
+
+    // Cargar estadísticas
+    cargarEstadisticasDashboard();
+    cargarDiagnosticosRecientes();
+    inicializarGraficos();
+
+    // Filtros de gráficos
+    document.querySelectorAll('.filter-btn').forEach(btn =\u003e {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.filter-btn').forEach(b =\u003e b.classList.remove('active'));
+            this.classList.add('active');
+            actualizarGrafico(this.dataset.period);
+        });
+    });
+});
+
+async function cargarEstadisticasDashboard() {
+    try {
+        const response = await fetch('get_dashboard_stats.php');
+        const data = await response.json();
+        
+        if (data.success) {
+            document.getElementById('totalPacientesCount').textContent = data.stats.total_pacientes || '0';
+            document.getElementById('totalDiagnosticosCount').textContent = data.stats.total_diagnosticos || '0';
+            document.getElementById('totalRadiografiasCount').textContent = data.stats.total_radiografias || '0';
+            document.getElementById('totalPeriodontogramasCount').textContent = data.stats.total_periodontogramas || '0';
+        }
+    } catch (error) {
+        console.error('Error al cargar estadísticas:', error);
+    }
+}
+
+async function cargarDiagnosticosRecientes() {
+    const container = document.getElementById('recentDiagnosticsList');
+    if (!container) return;
+    
+    try {
+        const response = await fetch('get_recent_diagnostics.php');
+        const data = await response.json();
+        
+        if (data.success \u0026\u0026 data.diagnostics.length \u003e 0) {
+            container.innerHTML = '';
+            
+            data.diagnostics.forEach(diag =\u003e {
+                const iconClass = getIconClass(diag.diagnostico);
+                const item = document.createElement('div');
+                item.className = 'activity-item';
+                item.innerHTML = `
+                    \u003cdiv class=\"activity-icon ${iconClass}\"\u003e
+                        \u003ci class=\"fas fa-tooth\"\u003e\u003c/i\u003e
+                    \u003c/div\u003e
+                    \u003cdiv class=\"activity-info\"\u003e
+                        \u003ch5\u003e${diag.paciente_nombre}\u003c/h5\u003e
+                        \u003cp\u003e${diag.diagnostico}\u003c/p\u003e
+                    \u003c/div\u003e
+                    \u003cdiv class=\"activity-date\"\u003e
+                        ${formatearFecha(diag.fecha_diagnostico)}
+                    \u003c/div\u003e
+                `;
+                container.appendChild(item);
+            });
+        } else {
+            container.innerHTML = `
+                \u003cdiv class=\"empty-state\"\u003e
+                    \u003ci class=\"fas fa-inbox\"\u003e\u003c/i\u003e
+                    \u003cp\u003eNo hay diagnósticos recientes\u003c/p\u003e
+                \u003c/div\u003e
+            `;
+        }
+    } catch (error) {
+        console.error('Error al cargar diagnósticos recientes:', error);
+        container.innerHTML = `
+            \u003cdiv class=\"error-state\"\u003e
+                \u003ci class=\"fas fa-exclamation-triangle\"\u003e\u003c/i\u003e
+                \u003cp\u003eError al cargar los datos\u003c/p\u003e
+            \u003c/div\u003e
+        `;
+    }
+}
+
+function getIconClass(diagnostico) {
+    const diag = diagnostico.toLowerCase();
+    if (diag.includes('severa')) return 'periodontitis-severa';
+    if (diag.includes('moderada')) return 'periodontitis-moderada';
+    if (diag.includes('leve')) return 'periodontitis-leve';
+    return 'sin-periodontitis';
+}
+
+function formatearFecha(fecha) {
+    const date = new Date(fecha);
+    const ahora = new Date();
+    const diff = ahora - date;
+    const dias = Math.floor(diff / (1000 * 60 * 60 * 24));
+    
+    if (dias === 0) return 'Hoy';
+    if (dias === 1) return 'Ayer';
+    if (dias \u003c 7) return `Hace ${dias} días`;
+    
+    return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+
+let diagnosticsChart, distributionChart;
+
+async function inicializarGraficos() {
+    const ctx1 = document.getElementById('diagnosticsChart');
+    const ctx2 = document.getElementById('distributionChart');
+    
+    if (!ctx1 || !ctx2) return;
+
+    // Gráfico de línea - Diagnósticos por fecha
+    diagnosticsChart = new Chart(ctx1.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Diagnósticos',
+                data: [],
+                borderColor: '#667eea',
+                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#667eea',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 7
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    padding: 12,
+                    titleFont: { size: 14, weight: 'bold' },
+                    bodyFont: { size: 13 },
+                    borderColor: '#667eea',
+                    borderWidth: 1
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0,
+                        font: { size: 12 }
+                    },
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.05)'
+                    }
+                },
+                x: {
+                    ticks: {
+                        font: { size: 12 }
+                    },
+                    grid: {
+                        display: false
+                    }
+                }
+            }
+        }
+    });
+
+    // Gráfico de dona - Distribución de diagnósticos
+    distributionChart = new Chart(ctx2.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Sin Periodontitis', 'Leve', 'Moderada', 'Severa'],
+            datasets: [{
+                data: [0, 0, 0, 0],
+                backgroundColor: [
+                    '#48bb78',
+                    '#ecc94b',
+                    '#ed8936',
+                    '#f56565'
+                ],
+                borderWidth: 0,
+                hoverOffset: 10
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        font: { size: 12 },
+                        usePointStyle: true,
+                        pointStyle: 'circle'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    padding: 12,
+                    titleFont: { size: 14, weight: 'bold' },
+                    bodyFont: { size: 13 },
+                    callbacks: {
+                        label: function(context) {
+                            const total = context.dataset.data.reduce((a, b) =\u003e a + b, 0);
+                            const percentage = total \u003e 0 ? ((context.parsed / total) * 100).toFixed(1) : 0;
+                            return ` ${context.label}: ${context.parsed} (${percentage}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Cargar datos iniciales
+    actualizarGrafico('week');
+}
+
+async function actualizarGrafico(period) {
+    try {
+        const response = await fetch(`get_diagnostics_chart_data.php?period=${period}`);
+        const data = await response.json();
+        
+        if (data.success \u0026\u0026 diagnosticsChart \u0026\u0026 distributionChart) {
+            // Actualizar gráfico de línea
+            diagnosticsChart.data.labels = data.timeline.labels;
+            diagnosticsChart.data.datasets[0].data = data.timeline.data;
+            diagnosticsChart.update();
+
+            // Actualizar gráfico de distribución
+            distributionChart.data.datasets[0].data = data.distribution;
+            distributionChart.update();
+        }
+    } catch (error) {
+        console.error('Error al actualizar gráficos:', error);
+    }
+}
+\u003c/script\u003e
+
+\u003c/body\u003e
+\u003c/html\u003e
