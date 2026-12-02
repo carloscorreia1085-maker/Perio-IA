@@ -21,9 +21,6 @@ if (!$conn || $conn->connect_error) {
 }
 
 // Configuración de la API de Gemini
-$geminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
-$geminiApiKey = "AIzaSyBAjyHqeDNLrIoSues0rLZZnv9az6FIv1g";
-$geminiApiUrl = $geminiBaseUrl . "?key=" . $geminiApiKey;
 
 // Funciones de ayuda
 function normalizeText($text) {

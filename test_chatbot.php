@@ -139,9 +139,7 @@ ini_set('display_errors', 1);
     echo "<h2>3. API de Gemini</h2>";
     echo "<div class='info'>";
     
-    $geminiApiKey = "AIzaSyBAjyHqeDNLrIoSues0rLZZnv9az6FIv1g";
-    $geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $geminiApiKey;
-    
+
     $testRequest = [
         'contents' => [['role' => 'user', 'parts' => [['text' => 'Hola, responde solo "OK"']]]]
     ];

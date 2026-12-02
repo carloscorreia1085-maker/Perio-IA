@@ -6,7 +6,7 @@ include "conexion.php";
 // 1. CONFIGURACIÓN Y CONEXIÓN
 // ─────────────────────────────────────────────
 
-$geminiApiKey = "AIzaSyBb1n8HnUrnUR7k1AEfEX0e-NdR3GrpUuI"; // Tu API Key VERDE
+
 $geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" . $geminiApiKey;
 
 $systemInstruction = "Eres un asistente dental experto. 

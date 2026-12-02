@@ -195,8 +195,7 @@ echo "MBString: " . (extension_loaded('mbstring') ? "✅ Habilitada" : "❌ No h
 
 // 3. Verificar API de Gemini
 echo "<h2>3. API de Gemini</h2>";
-$geminiApiKey = "AIzaSyBAjyHqeDNLrIoSues0rLZZnv9az6FIv1g";
-$geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $geminiApiKey;
+models/gemini-2.0-flash:generateContent?key=" . $geminiApiKey;
 
 $testRequest = [
     'contents' => [['role' => 'user', 'parts' => [['text' => 'Hola']]]]

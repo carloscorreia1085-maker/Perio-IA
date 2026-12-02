@@ -45,10 +45,7 @@ try {
     
     // 4. Consultar Gemini de forma SIMPLE
     logDebug("Preparando consulta a Gemini");
-    
-    $geminiApiKey = "AIzaSyBAjyHqeDNLrIoSues0rLZZnv9az6FIv1g";
-    $geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $geminiApiKey;
-    
+
     // Obtener info básica de BD
     $totalPacientes = 0;
     $result = $conn->query("SELECT COUNT(*) as total FROM paciente");

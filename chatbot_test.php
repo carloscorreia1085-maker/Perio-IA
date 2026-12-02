@@ -62,9 +62,7 @@ function testGetSpecificDatabaseInfo($conn, $intent) {
 // Probar consulta a Gemini
 function testGemini($pregunta, $conn) {
     try {
-        $geminiApiKey = "AIzaSyBAjyHqeDNLrIoSues0rLZZnv9az6FIv1g";
-        $geminiApiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $geminiApiKey;
-        
+
         $intent = testAnalyzeUserIntent($pregunta);
         error_log("Intent: " . print_r($intent, true));
         
